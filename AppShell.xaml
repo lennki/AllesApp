@@ -4,11 +4,52 @@
     xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
     xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
     xmlns:local="clr-namespace:AllesApp"
+    xmlns:views="clr-namespace:AllesApp.Views"
     Title="AllesApp">
 
-    <ShellContent
-        Title="Home"
-        ContentTemplate="{DataTemplate local:MainPage}"
-        Route="MainPage" />
+    <!-- Flyout (side menu) items -->
+    <FlyoutItem Title="Home">
+        <ShellSection Title="Home">
+            <ShellContent Title="Home" ContentTemplate="{DataTemplate local:MainPage}" Route="MainPage" />
+        </ShellSection>
+    </FlyoutItem>
+
+    <FlyoutItem Title="Kalender">
+        <ShellSection Title="Kalender">
+            <ShellContent Title="Kalender" ContentTemplate="{DataTemplate views:Kalender}" Route="Kalender" />
+        </ShellSection>
+    </FlyoutItem>
+
+    <FlyoutItem Title="Karte">
+        <ShellSection Title="Karte">
+            <ShellContent Title="Karte" ContentTemplate="{DataTemplate views:Karte}" Route="Karte" />
+        </ShellSection>
+    </FlyoutItem>
+
+    <FlyoutItem Title="Chat">
+        <ShellSection Title="Chat">
+            <ShellContent Title="Chat" ContentTemplate="{DataTemplate views:Chat}" Route="Chat" />
+            <ShellContent Title="AI Chat" ContentTemplate="{DataTemplate views:AIChat}" Route="AIChat" />
+        </ShellSection>
+    </FlyoutItem>
+
+    <FlyoutItem Title="ToDo">
+        <ShellSection Title="ToDo">
+            <ShellContent Title="ToDo Liste" ContentTemplate="{DataTemplate views:ToDoListe}" Route="ToDoListe" />
+        </ShellSection>
+    </FlyoutItem>
+
+    <FlyoutItem Title="Profil">
+        <ShellSection Title="Profil">
+            <ShellContent Title="Profil" ContentTemplate="{DataTemplate views:Profil}" Route="Profil" />
+        </ShellSection>
+    </FlyoutItem>
+
+    <FlyoutItem Title="Account">
+        <ShellSection Title="Account">
+            <ShellContent Title="Login" ContentTemplate="{DataTemplate views:Login}" Route="Login" />
+            <ShellContent Title="Einstellungen" ContentTemplate="{DataTemplate views:Einstellungen}" Route="Einstellungen" />
+        </ShellSection>
+    </FlyoutItem>
 
 </Shell>

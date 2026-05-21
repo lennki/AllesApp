@@ -5,7 +5,7 @@
              Title="Chat">
     <VerticalStackLayout>
         <Label 
-            Text="Welcome to .NET MAUI!"
+            Text="Chat - lennard müffelt"
             VerticalOptions="Center" 
             HorizontalOptions="Center" />
     </VerticalStackLayout>
