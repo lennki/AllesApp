@@ -5,7 +5,7 @@
              Title="Kalender">
     <VerticalStackLayout>
         <Label 
-            Text="Welcome to .NET MAUI!"
+            Text="Kalender - lennard müffelt"
             VerticalOptions="Center" 
             HorizontalOptions="Center" />
     </VerticalStackLayout>

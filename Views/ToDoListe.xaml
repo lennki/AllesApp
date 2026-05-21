@@ -5,7 +5,7 @@
              Title="ToDoListe">
     <VerticalStackLayout>
         <Label 
-            Text="Welcome to .NET MAUI!"
+            Text="ToDoListe - lennard müffelt"
             VerticalOptions="Center" 
             HorizontalOptions="Center" />
     </VerticalStackLayout>
