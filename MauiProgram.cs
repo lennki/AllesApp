@@ -31,6 +31,9 @@ public static class MauiProgram
 			builder.Services.AddSingleton(supaSettings);
 			builder.Services.AddSingleton(supaClient);
 
+			// Auth service
+			builder.Services.AddSingleton<Services.Supabase.SupabaseAuthService>();
+
 			// Register repositories for common types
 			builder.Services.AddSingleton(sp => new Services.Supabase.SupabaseRepository<AllesApp.Models.TaskItem>(supaClient, "tasks"));
 			builder.Services.AddSingleton(sp => new Services.Supabase.SupabaseRepository<AllesApp.Models.EventItem>(supaClient, "events"));

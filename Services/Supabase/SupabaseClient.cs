@@ -16,5 +16,15 @@ namespace AllesApp.Services.Supabase
         }
 
         public HttpClient Http => _http;
+
+        public void SetAuthToken(string? token)
+        {
+            // remove existing
+            _http.DefaultRequestHeaders.Authorization = null;
+            if (!string.IsNullOrEmpty(token))
+            {
+                _http.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
+            }
+        }
     }
 }
