@@ -1,12 +1,138 @@
 <?xml version="1.0" encoding="utf-8" ?>
 <ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
              xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:viewmodels="clr-namespace:AllesApp.ViewModels"
              x:Class="AllesApp.Views.Profil"
-             Title="Profil">
-    <VerticalStackLayout>
-        <Label 
-            Text="Profil - lennard müffelt"
-            VerticalOptions="Center" 
-            HorizontalOptions="Center" />
-    </VerticalStackLayout>
+             Title="Profil"
+             x:Name="ProfilPage">
+
+    <ScrollView>
+        <VerticalStackLayout Padding="20" Spacing="15" HorizontalOptions="Fill">
+
+            <!-- Zurück Button (nur auf fremden Profilen sichtbar) -->
+            <Button Text="⬅ Zurück" 
+                    Command="{Binding ZurueckCommand}" 
+                    HorizontalOptions="Start" 
+                    Margin="0,0,0,10"
+                    IsVisible="False"
+                    BackgroundColor="Transparent"
+                    TextColor="{AppThemeBinding Light=Black, Dark=White}">
+                <Button.Triggers>
+                    <DataTrigger TargetType="Button" Binding="{Binding IsOwnProfile}" Value="False">
+                        <Setter Property="IsVisible" Value="True"/>
+                    </DataTrigger>
+                </Button.Triggers>
+            </Button>
+
+            <!-- Profilbild -->
+            <Border StrokeShape="RoundRectangle 75" 
+                    Stroke="LightGray" 
+                    StrokeThickness="2"
+                    HeightRequest="150" 
+                    WidthRequest="150" 
+                    HorizontalOptions="Center" 
+                    Margin="0,20,0,10">
+                <Image Source="{Binding Profilbild}" 
+                       Aspect="AspectFill" 
+                       HeightRequest="150" 
+                       WidthRequest="150" />
+            </Border>
+
+            <!-- Name -->
+            <Entry Text="{Binding Name}" 
+                   FontSize="28" 
+                   FontAttributes="Bold" 
+                   HorizontalOptions="Fill" 
+                   HorizontalTextAlignment="Center"
+                   IsVisible="{Binding IsOwnProfile}" />
+
+            <Label Text="{Binding Name}" 
+                   FontSize="28" 
+                   FontAttributes="Bold" 
+                   HorizontalOptions="Fill" 
+                   HorizontalTextAlignment="Center"
+                   IsVisible="{Binding IsOwnProfile, Converter={x:StaticResource InvertedBoolConverter}}" />
+
+            <!-- Beschreibung -->
+            <Editor Text="{Binding Beschreibung}" 
+                    FontSize="16" 
+                    AutoSize="TextChanges"
+                    HorizontalTextAlignment="Center" 
+                    HorizontalOptions="Fill"
+                    TextColor="Gray" 
+                    Margin="0,0,0,20"
+                    IsVisible="{Binding IsOwnProfile}" />
+
+            <Label Text="{Binding Beschreibung}" 
+                   FontSize="16" 
+                   HorizontalTextAlignment="Center" 
+                   HorizontalOptions="Fill"
+                   TextColor="Gray" 
+                   Margin="0,0,0,20"
+                   IsVisible="{Binding IsOwnProfile, Converter={x:StaticResource InvertedBoolConverter}}" />
+
+            <!-- Trennlinie -->
+            <BoxView HeightRequest="1" Color="LightGray" Margin="0,10" />
+
+            <!-- Nutzerinformationen Liste -->
+            <Grid RowDefinitions="Auto,Auto,Auto" ColumnDefinitions="Auto,*" RowSpacing="10" ColumnSpacing="15" HorizontalOptions="Fill">
+
+                <Label Grid.Row="0" Grid.Column="0" Text="📧" FontSize="20" VerticalOptions="Center"/>
+                <Entry Grid.Row="0" Grid.Column="1" Text="{Binding Email}" FontSize="16" VerticalOptions="Center" HorizontalOptions="Fill" IsVisible="{Binding IsOwnProfile}"/>
+                <Label Grid.Row="0" Grid.Column="1" Text="{Binding Email}" FontSize="16" VerticalOptions="Center" HorizontalOptions="Fill" IsVisible="{Binding IsOwnProfile, Converter={x:StaticResource InvertedBoolConverter}}"/>
+
+                <Label Grid.Row="1" Grid.Column="0" Text="📍" FontSize="20" VerticalOptions="Center"/>
+                <Entry Grid.Row="1" Grid.Column="1" Text="{Binding Standort}" FontSize="16" VerticalOptions="Center" HorizontalOptions="Fill" IsVisible="{Binding IsOwnProfile}"/>
+                <Label Grid.Row="1" Grid.Column="1" Text="{Binding Standort}" FontSize="16" VerticalOptions="Center" HorizontalOptions="Fill" IsVisible="{Binding IsOwnProfile, Converter={x:StaticResource InvertedBoolConverter}}"/>
+
+                <Label Grid.Row="2" Grid.Column="0" Text="🎂" FontSize="20" VerticalOptions="Center"/>
+                <DatePicker Grid.Row="2" Grid.Column="1" Date="{Binding Geburtstag}" Format="dd.MM.yyyy" FontSize="16" VerticalOptions="Center" HorizontalOptions="Fill" IsVisible="{Binding IsOwnProfile}"/>
+                <Label Grid.Row="2" Grid.Column="1" Text="{Binding Geburtstag, StringFormat='{0:dd.MM.yyyy}'}" FontSize="16" VerticalOptions="Center" HorizontalOptions="Fill" IsVisible="{Binding IsOwnProfile, Converter={x:StaticResource InvertedBoolConverter}}"/>
+
+            </Grid>
+
+            <!-- Freundesliste -->
+            <VerticalStackLayout IsVisible="{Binding IsOwnProfile}" Margin="0,30,0,0" HorizontalOptions="Fill">
+
+                <Button Text="Freunde anzeigen" 
+                        Command="{Binding ToggleFreundeCommand}" 
+                        HorizontalOptions="Center" 
+                        Margin="0,0,0,10">
+                    <Button.Triggers>
+                        <DataTrigger TargetType="Button" Binding="{Binding IsFreundeSichtbar}" Value="True">
+                            <Setter Property="Text" Value="Freunde ausblenden"/>
+                        </DataTrigger>
+                    </Button.Triggers>
+                </Button>
+
+                <VerticalStackLayout IsVisible="{Binding IsFreundeSichtbar}">
+                    <BoxView HeightRequest="1" Color="LightGray" Margin="0,0,0,10" />
+
+                    <CollectionView ItemsSource="{Binding Freunde}" SelectionMode="None">
+                        <CollectionView.ItemTemplate>
+                            <DataTemplate>
+                                <Grid Padding="10" ColumnDefinitions="Auto,*">
+                                    <Grid.GestureRecognizers>
+                                        <TapGestureRecognizer 
+                                            Command="{Binding Source={x:Reference ProfilPage}, Path=BindingContext.FreundAusgewaehltCommand}" 
+                                            CommandParameter="{Binding .}" />
+                                    </Grid.GestureRecognizers>
+
+                                    <Border Grid.Column="0" StrokeShape="RoundRectangle 25" Stroke="LightGray" StrokeThickness="1" HeightRequest="50" WidthRequest="50" Margin="0,0,15,0">
+                                        <Image Source="{Binding ProfilePicture}" Aspect="AspectFill" />
+                                    </Border>
+
+                                    <VerticalStackLayout Grid.Column="1" VerticalOptions="Center">
+                                        <Label Text="{Binding Name}" FontAttributes="Bold" FontSize="16" />
+                                        <Label Text="{Binding Location}" FontSize="12" TextColor="Gray" />
+                                    </VerticalStackLayout>
+                                </Grid>
+                            </DataTemplate>
+                        </CollectionView.ItemTemplate>
+                    </CollectionView>
+                </VerticalStackLayout>
+            </VerticalStackLayout>
+
+        </VerticalStackLayout>
+    </ScrollView>
 </ContentPage>
