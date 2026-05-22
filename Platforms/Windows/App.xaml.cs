@@ -16,6 +16,22 @@ public partial class App : MauiWinUIApplication
 	/// </summary>
 	public App()
 	{
+		// Handle WinUI unhandled exceptions: log and mark handled to avoid immediate debugger break
+		try
+		{
+			global::Microsoft.UI.Xaml.Application.Current.UnhandledException += (s, e) =>
+			{
+				try
+				{
+					AllesApp.App.LogException(e.Exception, "WinUI.Application.UnhandledException");
+				}
+				catch { }
+				// Mark handled so the default generated code doesn't force a debugger break.
+				e.Handled = true;
+			};
+		}
+		catch { }
+
 		this.InitializeComponent();
 	}
 
