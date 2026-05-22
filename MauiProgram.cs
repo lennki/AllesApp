@@ -1,5 +1,7 @@
 ﻿using Microsoft.Extensions.Logging;
-using Microsoft.Extensions.DependencyInjection;
+using AllesApp.Services;
+using AllesApp.ViewModels;
+using AllesApp.Views;
 
 namespace AllesApp;
 
@@ -8,7 +10,6 @@ public static class MauiProgram
 	public static MauiApp CreateMauiApp()
 	{
 		var builder = MauiApp.CreateBuilder();
-
 		builder
 			.UseMauiApp<App>()
 			.ConfigureFonts(fonts =>
@@ -17,8 +18,13 @@ public static class MauiProgram
 				fonts.AddFont("OpenSans-Semibold.ttf", "OpenSansSemibold");
 			});
 
-		// Register view models / services on the builder's Services
-		builder.Services.AddSingleton<AllesApp.ViewModels.AppShellViewModel>();
+		// Dienste registrieren
+		builder.Services.AddSingleton<ILoginService, LoginService>();
+
+		// Views und ViewModels registrieren
+		builder.Services.AddTransient<LoginViewModel>();
+		builder.Services.AddTransient<Login>();
+		builder.Services.AddSingleton<AppShellViewModel>();
 
 #if DEBUG
 		builder.Logging.AddDebug();

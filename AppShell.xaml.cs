@@ -1,46 +1,32 @@
-﻿namespace AllesApp;
+﻿using AllesApp.Views;
+
+namespace AllesApp;
 
 public partial class AppShell : Shell
 {
-	private readonly ViewModels.AppShellViewModel _viewModel;
+    public AppShell()
+    {
+        InitializeComponent();
 
-	public AppShell(ViewModels.AppShellViewModel viewModel)
-	{
-		_viewModel = viewModel;
-		InitializeComponent();
-		BindingContext = _viewModel;
-	}
+        // Registriert die Routen, falls noch nicht geschehen.
+        // Es ist sicher, dies mehrmals aufzurufen.
+        Routing.RegisterRoute(nameof(Login), typeof(Login));
+        Routing.RegisterRoute("Einstellungen", typeof(Views.Einstellungen));
+        Routing.RegisterRoute("Kalender", typeof(Views.Kalender));
+        Routing.RegisterRoute("Karte", typeof(Views.Karte));
+        Routing.RegisterRoute("Chat", typeof(Views.Chat));
+        Routing.RegisterRoute("AIChat", typeof(Views.AIChat));
+        Routing.RegisterRoute("ToDoListe", typeof(Views.ToDoListe));
+        Routing.RegisterRoute("Profil", typeof(Views.Profil));
+    }
 
-	// Parameterless constructor used when DI container isn't available at construction time.
-	public AppShell()
-	{
-		InitializeComponent();
+    // Diese Methode wird aufgerufen, sobald die Haupt-App-Oberfläche bereit ist.
+    protected override async void OnAppearing()
+    {
+        base.OnAppearing();
 
-		try
-		{
-			// Register routes used by Shell navigation
-			Routing.RegisterRoute("Einstellungen", typeof(Views.Einstellungen));
-			Routing.RegisterRoute("Kalender", typeof(Views.Kalender));
-			Routing.RegisterRoute("Karte", typeof(Views.Karte));
-			Routing.RegisterRoute("Chat", typeof(Views.Chat));
-			Routing.RegisterRoute("AIChat", typeof(Views.AIChat));
-			Routing.RegisterRoute("ToDoListe", typeof(Views.ToDoListe));
-			Routing.RegisterRoute("Profil", typeof(Views.Profil));
-			Routing.RegisterRoute("Login", typeof(Views.Login));
-
-			var vm = Application.Current?.Handler?.MauiContext?.Services?.GetService(typeof(ViewModels.AppShellViewModel)) as ViewModels.AppShellViewModel;
-			if (vm != null)
-			{
-				BindingContext = vm;
-			}
-			else
-			{
-				BindingContext = new ViewModels.AppShellViewModel();
-			}
-		}
-		catch
-		{
-			BindingContext = new ViewModels.AppShellViewModel();
-		}
-	}
+        // Navigiert sofort zur Login-Seite als modale Seite.
+        // Dieser Aufruf stellt sicher, dass die Login-Seite über allem anderen liegt.
+      // await Shell.Current.GoToAsync($"//{nameof(Login)}");
+    }
 }
