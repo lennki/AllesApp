@@ -1,0 +1,1 @@
+This folder contains the domain models used across the app (MVVM). Models are simple POCOs in the Models/ namespace. ViewModels should reference these models and provide ObservableCollections and commands for the UI.
