@@ -26,6 +26,14 @@ public static class MauiProgram
 		builder.Services.AddTransient<Login>();
 		builder.Services.AddSingleton<AppShellViewModel>();
 
+		// Register ProfilViewModel so DI can inject SupabaseUserProfileService when available
+		builder.Services.AddTransient<AllesApp.ViewModels.ProfilViewModel>(sp =>
+		{
+			var svc = sp.GetService<Services.Supabase.SupabaseUserProfileService>();
+			var auth = sp.GetService<Services.Supabase.SupabaseAuthService>();
+			return new AllesApp.ViewModels.ProfilViewModel(svc, auth);
+		});
+
 		// Supabase settings from environment variables (or set them in platform-specific code)
 		var supabaseUrl = Environment.GetEnvironmentVariable("SUPABASE_URL");
 		var supabaseKey = Environment.GetEnvironmentVariable("SUPABASE_KEY");
@@ -45,12 +53,41 @@ public static class MauiProgram
 			builder.Services.AddSingleton(sp => new Services.Supabase.SupabaseRepository<AllesApp.Models.EventItem>(supaClient, "events"));
 			builder.Services.AddSingleton(sp => new Services.Supabase.SupabaseRepository<AllesApp.Models.ChatMessage>(supaClient, "chat_messages"));
 			builder.Services.AddSingleton(sp => new Services.Supabase.SupabaseRepository<AllesApp.Models.FileResource>(supaClient, "files"));
+
+			// User profile service (user_profiles uses user_id as primary key)
+			builder.Services.AddSingleton<Services.Supabase.SupabaseUserProfileService>(sp => new Services.Supabase.SupabaseUserProfileService(supaClient));
 		}
 
 #if DEBUG
 		builder.Logging.AddDebug();
 #endif
 
-		return builder.Build();
+		var app = builder.Build();
+
+		// Log Supabase configuration and initialize auth tokens if available
+		try
+		{
+			var logger = app.Services.GetService(typeof(Microsoft.Extensions.Logging.ILoggerFactory)) as Microsoft.Extensions.Logging.ILoggerFactory;
+			var log = logger?.CreateLogger("MauiProgram");
+			var supaSettings = app.Services.GetService(typeof(Services.Supabase.SupabaseSettings)) as Services.Supabase.SupabaseSettings;
+			if (supaSettings == null)
+			{
+				log?.LogInformation("Supabase not configured (SUPABASE_URL / SUPABASE_KEY missing).");
+			}
+			else
+			{
+				log?.LogInformation($"Supabase configured: {supaSettings.Url}");
+				var auth = app.Services.GetService(typeof(Services.Supabase.SupabaseAuthService)) as Services.Supabase.SupabaseAuthService;
+				if (auth != null)
+				{
+					// restore stored token if any
+					try { auth.InitializeAsync().GetAwaiter().GetResult(); log?.LogInformation("Supabase auth initialized from secure storage."); }
+					catch (Exception ex) { log?.LogWarning(ex, "Failed to initialize Supabase auth."); }
+				}
+			}
+		}
+		catch { }
+
+		return app;
 	}
 }

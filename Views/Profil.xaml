@@ -63,6 +63,12 @@
                     Margin="0,0,0,20"
                     IsVisible="{Binding IsOwnProfile}" />
 
+            <!-- Username and Avatar URL for Supabase -->
+            <Grid ColumnDefinitions="*,*" ColumnSpacing="10" IsVisible="{Binding IsOwnProfile}">
+                <Entry Placeholder="Username (required)" Text="{Binding Username}" />
+                <Entry Placeholder="Avatar URL (optional)" Text="{Binding AvatarUrl}" />
+            </Grid>
+
             <Label Text="{Binding Beschreibung}" 
                    FontSize="16" 
                    HorizontalTextAlignment="Center" 
@@ -70,6 +76,14 @@
                    TextColor="Gray" 
                    Margin="0,0,0,20"
                    IsVisible="{Binding IsOwnProfile, Converter={x:StaticResource InvertedBoolConverter}}" />
+
+            <!-- Save / Load controls with feedback -->
+            <HorizontalStackLayout Spacing="10" HorizontalOptions="Center">
+                <Button Text="Save" Command="{Binding SaveCommand}" IsEnabled="{Binding CanSave}" />
+                <Button Text="Load" Command="{Binding LoadCommand}" IsEnabled="{Binding IsBusy, Converter={x:StaticResource InvertedBoolConverter}}" />
+                <ActivityIndicator IsRunning="{Binding IsBusy}" IsVisible="{Binding IsBusy}" WidthRequest="24" HeightRequest="24" />
+            </HorizontalStackLayout>
+            <Label Text="{Binding StatusMessage}" TextColor="{Binding StatusColor}" HorizontalOptions="Center" />
 
             <!-- Trennlinie -->
             <BoxView HeightRequest="1" Color="LightGray" Margin="0,10" />

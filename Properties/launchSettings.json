@@ -3,6 +3,10 @@
     "Windows Machine": {
       "commandName": "Project",
       "nativeDebugging": false
+      ,"environmentVariables": {
+        "SUPABASE_URL": "https://nlsouxbgwmlhaulwueal.supabase.co",
+        "SUPABASE_KEY": "sb_publishable_MjHMZcC887quAKHUHfjuHw_i5wOkNPq"
+      }
     }
   }
 }

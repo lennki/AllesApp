@@ -1,14 +1,35 @@
 using System;
+using System.Text.Json.Serialization;
 
 namespace AllesApp.Models
 {
     public class UserProfile
     {
-        public string ProfilePicture { get; set; }
-        public string Name { get; set; }
-        public string Description { get; set; }
+        // explicit user_id column used by the table
+        [JsonPropertyName("user_id")]
+        public Guid UserId { get; set; } = Guid.NewGuid();
+
+        [JsonPropertyName("username")]
+        public string Username { get; set; }
+
+        [JsonPropertyName("display_name")]
+        public string DisplayName { get; set; }
+
+        [JsonPropertyName("email")]
         public string Email { get; set; }
-        public string Location { get; set; }
-        public DateTime DateOfBirth { get; set; }
+
+        [JsonPropertyName("avatar_url")]
+        public string? AvatarUrl { get; set; }
+
+        [JsonPropertyName("is_local_only")]
+        public bool IsLocalOnly { get; set; }
+
+        [JsonPropertyName("created_at")]
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public DateTime? CreatedAt { get; set; }
+
+        [JsonPropertyName("updated_at")]
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public DateTime? UpdatedAt { get; set; }
     }
 }

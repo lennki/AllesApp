@@ -11,7 +11,17 @@ namespace AllesApp.ViewModels
 {
     public class ProfilViewModel : INotifyPropertyChanged
     {
-        private UserProfile _userProfile;
+        private readonly AllesApp.Services.Supabase.SupabaseUserProfileService? _profileService;
+        private readonly AllesApp.Services.Supabase.SupabaseAuthService? _authService;
+
+        // local UI-backed fields (keep existing design bindings)
+        private string _profilbild;
+        private string _name;
+        private string _beschreibung;
+        private string _standort;
+        private DateTime _geburtstag;
+        private bool _isBusy;
+        private string _userId;
 
         private bool _isOwnProfile;
         public bool IsOwnProfile
@@ -27,138 +37,288 @@ namespace AllesApp.ViewModels
             set { _isFreundeSichtbar = value; OnPropertyChanged(); }
         }
 
-        public ObservableCollection<UserProfile> Freunde { get; set; }
-        public ICommand FreundAusgewaehltCommand { get; }
-        public ICommand ToggleFreundeCommand { get; }
-        public ICommand ZurueckCommand { get; }
-
-        public ProfilViewModel() : this(CreateEigeneDaten(), true)
+        // Fields bound to the form
+        public string UserId
         {
+            get => _userId;
+            set { _userId = value; OnPropertyChanged(); }
         }
 
-        public ProfilViewModel(UserProfile userProfile, bool isOwnProfile)
+        private string _username;
+
+        private string _displayName;
+        private string _email;
+        private string _avatarUrl;
+        private bool _isLocalOnlyProp;
+
+        public string Username
         {
-            _userProfile = userProfile;
-            IsOwnProfile = isOwnProfile;
+            get => _username;
+            set { _username = value; OnPropertyChanged(); UpdateCanSave(); }
+        }
 
-            if (IsOwnProfile)
-            {
-                Freunde = new ObservableCollection<UserProfile>
-                {
-                    new UserProfile { ProfilePicture = "dotnet_bot.png", Name = "Anna Schulze", Description = "Beste Freundin", Email = "anna@example.com", Location = "Berlin", DateOfBirth = new DateTime(1995, 5, 20) },
-                    new UserProfile { ProfilePicture = "dotnet_bot.png", Name = "Peter Müller", Description = "App-Genie", Email = "peter@example.com", Location = "Wien", DateOfBirth = new DateTime(1993, 8, 15) }
-                };
-            }
-            else
-            {
-                Freunde = new ObservableCollection<UserProfile>();
-            }
+        public string DisplayName
+        {
+            get => _displayName;
+            set { _displayName = value; OnPropertyChanged(); UpdateCanSave(); }
+        }
 
-            FreundAusgewaehltCommand = new Command<UserProfile>(async (freund) => 
+        public string Email
+        {
+            get => _email;
+            set { _email = value; OnPropertyChanged(); UpdateCanSave(); }
+        }
+
+        public string AvatarUrl
+        {
+            get => _avatarUrl;
+            set { _avatarUrl = value; OnPropertyChanged(); UpdateCanSave(); }
+        }
+
+        public bool IsLocalOnly
+        {
+            get => _isLocalOnlyProp;
+            set { _isLocalOnlyProp = value; OnPropertyChanged(); }
+        }
+
+        public string Profilbild
+        {
+            get => _profilbild;
+            set { _profilbild = value; OnPropertyChanged(); }
+        }
+
+        public string Name
+        {
+            get => _name;
+            set { _name = value; OnPropertyChanged(); }
+        }
+
+        public string Beschreibung
+        {
+            get => _beschreibung;
+            set { _beschreibung = value; OnPropertyChanged(); }
+        }
+
+        public string Standort
+        {
+            get => _standort;
+            set { _standort = value; OnPropertyChanged(); }
+        }
+
+        public DateTime Geburtstag
+        {
+            get => _geburtstag;
+            set { _geburtstag = value; OnPropertyChanged(); }
+        }
+
+        public bool IsBusy
+        {
+            get => _isBusy;
+            set { _isBusy = value; OnPropertyChanged(); }
+        }
+
+        private string _statusMessage;
+        private string _statusColor = "Black";
+        public string StatusMessage
+        {
+            get => _statusMessage;
+            set { _statusMessage = value; OnPropertyChanged(); }
+        }
+
+        public string StatusColor
+        {
+            get => _statusColor;
+            set { _statusColor = value; OnPropertyChanged(); }
+        }
+
+        public ICommand SaveCommand { get; set; }
+        public ICommand LoadCommand { get; set; }
+
+        public bool CanSave => !IsBusy && !string.IsNullOrWhiteSpace(Email);
+
+        public ObservableCollection<UserProfile> Freunde { get; set; }
+        public ICommand FreundAusgewaehltCommand { get; set; }
+        public ICommand ToggleFreundeCommand { get; set; }
+        public ICommand ZurueckCommand { get; set; }
+
+        public ProfilViewModel()
+        {
+            InitializeDefaults();
+        }
+
+        public ProfilViewModel(AllesApp.Services.Supabase.SupabaseUserProfileService profileService, AllesApp.Services.Supabase.SupabaseAuthService authService = null)
+        {
+            _profileService = profileService;
+            _authService = authService;
+            InitializeDefaults();
+        }
+
+        private void InitializeDefaults()
+        {
+            IsOwnProfile = true;
+            Freunde = new ObservableCollection<UserProfile>();
+
+            // default sample values
+            Username = "maxmustermann";
+            DisplayName = "Max Mustermann";
+            Email = "max.mustermann@example.com";
+            AvatarUrl = "dotnet_bot.png";
+            Profilbild = "dotnet_bot.png";
+            Name = "Max Mustermann";
+            Beschreibung = "Hallo, ich bin ein begeisterter .NET MAUI Entwickler und liebe es, mobile Apps zu bauen.";
+            Standort = "München, Deutschland";
+            Geburtstag = new DateTime(1990,1,1);
+
+            SaveCommand = new Command(async () => await SaveAsync(), () => CanSave);
+            LoadCommand = new Command(async () => await LoadAsync());
+
+            FreundAusgewaehltCommand = new Command<UserProfile>(async (freund) =>
             {
                 if (freund != null)
                 {
-                    var freundVm = new ProfilViewModel(freund, false);
+                    var freundVm = new ProfilViewModel();
                     await Application.Current.MainPage.Navigation.PushAsync(new Views.Profil(freundVm));
                 }
             });
 
             ToggleFreundeCommand = new Command(() => IsFreundeSichtbar = !IsFreundeSichtbar);
 
-            ZurueckCommand = new Command(async () => 
+            ZurueckCommand = new Command(async () =>
             {
                 await Application.Current.MainPage.Navigation.PopAsync();
             });
         }
 
-        private static UserProfile CreateEigeneDaten()
+        private void UpdateCanSave()
         {
-            return new UserProfile
+            // update the CanExecute state of SaveCommand
+            if (SaveCommand is Command c)
             {
-                ProfilePicture = "dotnet_bot.png",
-                Name = "Max Mustermann",
-                Description = "Hallo, ich bin ein begeisterter .NET MAUI Entwickler und liebe es, mobile Apps zu bauen.",
-                Email = "max.mustermann@example.com",
-                Location = "München, Deutschland",
-                DateOfBirth = new DateTime(1990, 1, 1)
+                c.ChangeCanExecute();
+            }
+            OnPropertyChanged(nameof(CanSave));
+        }
+
+        private async System.Threading.Tasks.Task SaveAsync()
+        {
+            if (_profileService == null)
+            {
+                await Application.Current.MainPage.DisplayAlert("Fehler", "Supabase service not available.", "OK");
+                return;
+            }
+
+            Guid id = Guid.Empty;
+            var isNew = string.IsNullOrWhiteSpace(UserId) || !Guid.TryParse(UserId, out id);
+
+            // If authenticated, use the auth user's id as user_id to satisfy FK to auth.users
+            if (_authService != null)
+            {
+                var cur = await _authService.GetCurrentUserIdAsync();
+                if (!string.IsNullOrWhiteSpace(cur) && Guid.TryParse(cur, out var parsed))
+                {
+                    id = parsed;
+                    isNew = false;
+                }
+            }
+            if (isNew) id = Guid.NewGuid();
+
+            // basic validation and normalization
+            if (string.IsNullOrWhiteSpace(Email))
+            {
+                StatusMessage = "Email ist erforderlich.";
+                StatusColor = "Red";
+                return;
+            }
+
+            var username = string.IsNullOrWhiteSpace(Username) ? (Name?.Replace(" ", "").ToLowerInvariant() ?? $"user{Guid.NewGuid():N}") : Username.Trim();
+            var displayName = string.IsNullOrWhiteSpace(DisplayName) ? Name : DisplayName;
+
+            var model = new UserProfile
+            {
+                UserId = id,
+                Username = username,
+                DisplayName = displayName,
+                Email = Email.Trim(),
+                AvatarUrl = string.IsNullOrWhiteSpace(AvatarUrl) ? null : AvatarUrl.Trim(),
+                IsLocalOnly = IsLocalOnly
             };
-        }
 
-        public string Profilbild
-        {
-            get => _userProfile.ProfilePicture;
-            set 
-            { 
-                if (_userProfile.ProfilePicture != value)
+            IsBusy = true;
+            StatusMessage = string.Empty;
+            try
+            {
+                UserProfile saved;
+                if (isNew)
                 {
-                    _userProfile.ProfilePicture = value; 
-                    OnPropertyChanged(); 
+                    saved = await _profileService.AddAsync(model);
                 }
+                else
+                {
+                    saved = await _profileService.UpdateAsync(id, model);
+                }
+
+                UserId = saved.UserId.ToString();
+                StatusMessage = "Profil gespeichert.";
+                StatusColor = "Green";
+            }
+            catch (Exception ex)
+            {
+                StatusMessage = "Fehler beim Speichern: " + ex.Message + Environment.NewLine + ex.ToString();
+                StatusColor = "Red";
+            }
+            finally
+            {
+                IsBusy = false;
             }
         }
 
-        public string Name
+        private async System.Threading.Tasks.Task LoadAsync()
         {
-            get => _userProfile.Name;
-            set 
-            { 
-                if (_userProfile.Name != value)
-                {
-                    _userProfile.Name = value; 
-                    OnPropertyChanged(); 
-                }
+            if (_profileService == null)
+            {
+                await Application.Current.MainPage.DisplayAlert("Fehler", "Supabase service not available.", "OK");
+                return;
             }
-        }
 
-        public string Beschreibung
-        {
-            get => _userProfile.Description;
-            set 
-            { 
-                if (_userProfile.Description != value)
-                {
-                    _userProfile.Description = value; 
-                    OnPropertyChanged(); 
-                }
+            if (string.IsNullOrWhiteSpace(UserId) || !Guid.TryParse(UserId, out var id))
+            {
+                await Application.Current.MainPage.DisplayAlert("Fehler", "Bitte gültige User Id eingeben.", "OK");
+                return;
             }
-        }
 
-        public string Email
-        {
-            get => _userProfile.Email;
-            set 
-            { 
-                if (_userProfile.Email != value)
+            IsBusy = true;
+            StatusMessage = string.Empty;
+            try
+            {
+                var loaded = await _profileService.GetAsync(id);
+                if (loaded == null)
                 {
-                    _userProfile.Email = value; 
-                    OnPropertyChanged(); 
+                    StatusMessage = "Kein Profil mit dieser Id gefunden.";
+                    StatusColor = "Red";
+                    return;
                 }
+
+                Username = loaded.Username;
+                DisplayName = loaded.DisplayName;
+                Email = loaded.Email;
+                AvatarUrl = loaded.AvatarUrl;
+                IsLocalOnly = loaded.IsLocalOnly;
+
+                Name = loaded.DisplayName;
+                Profilbild = loaded.AvatarUrl;
+
+                StatusMessage = "Profil geladen.";
+                StatusColor = "Green";
+                OnPropertyChanged(null);
             }
-        }
-
-        public string Standort
-        {
-            get => _userProfile.Location;
-            set 
-            { 
-                if (_userProfile.Location != value)
-                {
-                    _userProfile.Location = value; 
-                    OnPropertyChanged(); 
-                }
+            catch (Exception ex)
+            {
+                StatusMessage = "Fehler beim Laden: " + ex.Message + Environment.NewLine + ex.ToString();
+                StatusColor = "Red";
             }
-        }
-
-        public DateTime Geburtstag
-        {
-            get => _userProfile.DateOfBirth;
-            set 
-            { 
-                if (_userProfile.DateOfBirth != value)
-                {
-                    _userProfile.DateOfBirth = value; 
-                    OnPropertyChanged(); 
-                }
+            finally
+            {
+                IsBusy = false;
             }
         }
 

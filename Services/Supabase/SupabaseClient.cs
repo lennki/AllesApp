@@ -11,8 +11,11 @@ namespace AllesApp.Services.Supabase
         public SupabaseClient(string url, string apiKey)
         {
             _http = new HttpClient { BaseAddress = new Uri(url) };
-            _http.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", apiKey);
+            // Set API key header for Supabase REST
             _http.DefaultRequestHeaders.Add("apikey", apiKey);
+            // Ask PostgREST to return representations on write operations by default
+            _http.DefaultRequestHeaders.Add("Prefer", "return=representation");
+            // Do not pre-set Authorization here; it will be set when a user authenticates.
         }
 
         public HttpClient Http => _http;
