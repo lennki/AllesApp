@@ -36,5 +36,7 @@
 	</array>
 	<key>XSAppIconAssets</key>
 	<string>Assets.xcassets/appicon.appiconset</string>
+	<key>NSLocationWhenInUseUsageDescription</key>
+	<string>Die App benötigt Ihren Standort, um ihn auf der Karte anzuzeigen.</string>
 </dict>
 </plist>

@@ -12,7 +12,8 @@
         Title="Login"
         ContentTemplate="{DataTemplate views:Login}"
         Route="LoginPage" 
-        Shell.FlyoutBehavior="Disabled" />
+        Shell.FlyoutBehavior="Disabled"
+        FlyoutItemIsVisible="False"/>
 
     <!-- Flyout (Seitenmenü) Elemente, die nach dem Login sichtbar sind -->
     <FlyoutItem Title="Home">

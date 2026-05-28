@@ -12,6 +12,7 @@ public static class MauiProgram
 		var builder = MauiApp.CreateBuilder();
 		builder
 			.UseMauiApp<App>()
+			.UseMauiMaps()
 			.ConfigureFonts(fonts =>
 			{
 				fonts.AddFont("OpenSans-Regular.ttf", "OpenSansRegular");
@@ -24,6 +25,8 @@ public static class MauiProgram
 		// Views und ViewModels registrieren
 		builder.Services.AddTransient<LoginViewModel>();
 		builder.Services.AddTransient<Login>();
+		builder.Services.AddTransient<KarteViewModel>();
+		builder.Services.AddTransient<Karte>();
 		builder.Services.AddSingleton<AppShellViewModel>();
 
 		// Supabase settings from environment variables (or set them in platform-specific code)
