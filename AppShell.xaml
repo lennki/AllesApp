@@ -7,7 +7,14 @@
     xmlns:views="clr-namespace:AllesApp.Views"
     Title="AllesApp">
 
-    <!-- Flyout (side menu) items -->
+    <!-- LoginPage als Startseite, nicht im Flyout-Menü sichtbar und ohne Flyout-Verhalten -->
+    <ShellContent
+        Title="Login"
+        ContentTemplate="{DataTemplate views:Login}"
+        Route="LoginPage" 
+        Shell.FlyoutBehavior="Disabled" />
+
+    <!-- Flyout (Seitenmenü) Elemente, die nach dem Login sichtbar sind -->
     <FlyoutItem Title="Home">
         <ShellSection Title="Home">
             <ShellContent Title="Home" ContentTemplate="{DataTemplate local:MainPage}" Route="MainPage" />
@@ -42,12 +49,6 @@
     <FlyoutItem Title="Profil">
         <ShellSection Title="Profil">
             <ShellContent Title="Profil" ContentTemplate="{DataTemplate views:Profil}" Route="Profil" />
-        </ShellSection>
-    </FlyoutItem>
-
-    <FlyoutItem Title="Account">
-        <ShellSection Title="Account">
-            <ShellContent Title="Login" ContentTemplate="{DataTemplate views:Login}" Route="Login" />
             <ShellContent Title="Einstellungen" ContentTemplate="{DataTemplate views:Einstellungen}" Route="Einstellungen" />
         </ShellSection>
     </FlyoutItem>
