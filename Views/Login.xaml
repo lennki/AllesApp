@@ -7,10 +7,15 @@
     <VerticalStackLayout Spacing="25" Padding="30,0" VerticalOptions="Center">
 
         <Label Text="Benutzername" FontSize="18" />
-        <Entry Text="{Binding Username}" Placeholder="Benutzername eingeben" />
+        <Entry Text="{Binding Username}" Placeholder="Benutzername eingeben" ReturnType="Next" />
 
         <Label Text="Passwort" FontSize="18" />
-        <Entry Text="{Binding Password}" Placeholder="Passwort eingeben" IsPassword="True" />
+        <Entry x:Name="PasswordEntry"
+               Text="{Binding Password}"
+               Placeholder="Passwort eingeben"
+               IsPassword="True"
+               ReturnType="Go"
+               Completed="PasswordEntry_Completed" />
 
         <Button Text="Anmelden" 
                 Command="{Binding LoginCommand}"

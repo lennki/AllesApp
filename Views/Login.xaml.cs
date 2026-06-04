@@ -9,4 +9,12 @@ public partial class Login : ContentPage
         InitializeComponent();
         BindingContext = viewModel;
     }
+
+    private void PasswordEntry_Completed(object sender, EventArgs e)
+    {
+        if (BindingContext is LoginViewModel vm && vm.LoginCommand.CanExecute(null))
+        {
+            vm.LoginCommand.Execute(null);
+        }
+    }
 }

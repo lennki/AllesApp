@@ -1,23 +1,31 @@
-﻿namespace AllesApp.Services
+﻿using System.Threading.Tasks;
+using AllesApp.Services.Supabase;
+
+namespace AllesApp.Services
 {
     public class LoginService : ILoginService
     {
+        private readonly SupabaseAuthService _authService;
+
+        public LoginService(SupabaseAuthService authService)
+        {
+            _authService = authService;
+        }
+
         public async Task<bool> LoginAsync(string username, string password)
         {
-            // Simuliert eine Netzwerkverzögerung, z.B. für einen API-Aufruf.
-            await Task.Delay(1500);
+            if (string.IsNullOrWhiteSpace(username) || string.IsNullOrWhiteSpace(password))
+                return false;
 
-            // Dies ist die Logik mit den Dummy-Daten.
-            // In einer echten Anwendung würden Sie hier einen Dienst
-            // (z.B. eine REST-API) aufrufen, um die Anmeldedaten zu überprüfen.
-            if (username?.ToLower() == "admin" && password == "password")
+            try
             {
-                // Anmeldung erfolgreich
-                return true;
+                var auth = await _authService.SignInAsync(username, password);
+                return auth != null;
             }
-
-            // Anmeldung fehlgeschlagen
-            return false;
+            catch
+            {
+                return false;
+            }
         }
     }
 }
