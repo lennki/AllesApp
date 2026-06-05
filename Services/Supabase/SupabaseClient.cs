@@ -10,19 +10,17 @@ namespace AllesApp.Services.Supabase
 
         public SupabaseClient(string url, string apiKey)
         {
-            _http = new HttpClient { BaseAddress = new Uri(url) };
-            // Set API key header for Supabase REST
+            // Entferne abschließende Slashes, damit /rest/v1 nicht doppelt vorkommt
+            var baseUrl = url?.TrimEnd('/') ?? throw new ArgumentNullException(nameof(url));
+            _http = new HttpClient { BaseAddress = new Uri(baseUrl) };
             _http.DefaultRequestHeaders.Add("apikey", apiKey);
-            // Ask PostgREST to return representations on write operations by default
             _http.DefaultRequestHeaders.Add("Prefer", "return=representation");
-            // Do not pre-set Authorization here; it will be set when a user authenticates.
         }
 
         public HttpClient Http => _http;
 
         public void SetAuthToken(string? token)
         {
-            // remove existing
             _http.DefaultRequestHeaders.Authorization = null;
             if (!string.IsNullOrEmpty(token))
             {

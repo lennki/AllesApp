@@ -1,5 +1,4 @@
 using System;
-using System.Collections.Generic;
 using System.Text.Json.Serialization;
 
 namespace AllesApp.Models
@@ -7,25 +6,43 @@ namespace AllesApp.Models
     public class EventItem : Entity
     {
         [JsonPropertyName("title")]
-        public string Title { get; set; }
+        public string Title { get; set; } = string.Empty;
 
         [JsonPropertyName("description")]
         public string? Description { get; set; }
 
-        [JsonPropertyName("start")]
+        [JsonPropertyName("start_date")]
         public DateTime Start { get; set; }
 
-        [JsonPropertyName("end")]
+        [JsonPropertyName("end_date")]
         public DateTime End { get; set; }
 
-        // Owner can be a user (owner_user_id) or a group (owner_group_id)
+        [JsonPropertyName("all_day")]
+        public bool AllDay { get; set; }
+
+        [JsonPropertyName("color")]
+        public string? Color { get; set; }
+
+        [JsonPropertyName("location")]
+        public string? Location { get; set; }
+
+        [JsonPropertyName("reminder_minutes")]
+        public int? ReminderMinutes { get; set; }
+
+        [JsonPropertyName("is_recurring")]
+        public bool IsRecurring { get; set; }
+
+        [JsonPropertyName("recurrence_pattern")]
+        public string? RecurrencePattern { get; set; }
+
+        [JsonPropertyName("recurrence_end_date")]
+        public DateTime? RecurrenceEndDate { get; set; }
+
+        // optional: owner columns falls vorhanden
         [JsonPropertyName("owner_user_id")]
         public Guid OwnerUserId { get; set; }
 
         [JsonPropertyName("owner_group_id")]
         public Guid? OwnerGroupId { get; set; }
-
-        // Attendees handled by event_attendees join table (event_id, user_id)
-        // Attachments handled by event_attachments (event_id, file_id)
     }
 }

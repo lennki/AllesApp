@@ -1,12 +1,70 @@
 <?xml version="1.0" encoding="utf-8" ?>
 <ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
              xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:viewmodels="clr-namespace:AllesApp.ViewModels"
+             xmlns:models="clr-namespace:AllesApp.Models"
+             x:DataType="viewmodels:KalenderViewModel"
              x:Class="AllesApp.Views.Kalender"
              Title="Kalender">
-    <VerticalStackLayout>
-        <Label 
-            Text="Kalender - lennard müffelt"
-            VerticalOptions="Center" 
-            HorizontalOptions="Center" />
-    </VerticalStackLayout>
+
+    <Grid RowDefinitions="Auto,Auto,Auto,*,Auto"
+          Padding="16"
+          RowSpacing="12">
+
+        <Label Text="Kalender"
+               FontSize="28"
+               FontAttributes="Bold" />
+
+        <HorizontalStackLayout Grid.Row="1" Spacing="8">
+            <Button Text="◀"
+                    Command="{Binding ChangeDateCommand}"
+                    CommandParameter="-1" />
+            <DatePicker Date="{Binding SelectedDate}" />
+            <Button Text="▶"
+                    Command="{Binding ChangeDateCommand}"
+                    CommandParameter="1" />
+        </HorizontalStackLayout>
+
+        <HorizontalStackLayout Grid.Row="2" Spacing="8">
+            <Button Text="Heute"
+                    Command="{Binding LoadEventsForSelectedDateCommand}" />
+            <Button Text="Woche"
+                    Command="{Binding LoadExpandedRangeCommand}" />
+        </HorizontalStackLayout>
+
+        <Grid Grid.Row="3"
+              RowDefinitions="Auto,*"
+              RowSpacing="8">
+
+            <ActivityIndicator IsRunning="{Binding IsLoading}"
+                               IsVisible="{Binding IsLoading}"
+                               HorizontalOptions="Center" />
+
+            <CollectionView Grid.Row="1"
+                            ItemsSource="{Binding Events}"
+                            SelectedItem="{Binding SelectedEvent, Mode=TwoWay}">
+                <CollectionView.ItemTemplate>
+                    <DataTemplate x:DataType="models:CalendarEvent">
+                        <Frame Margin="0,0,0,10"
+                               Padding="12">
+                            <VerticalStackLayout Spacing="4">
+                                <Label Text="{Binding Title}"
+                                       FontAttributes="Bold"
+                                       FontSize="18" />
+                                <Label Text="{Binding Description}" />
+                                <Label Text="{Binding StartDate, StringFormat='Start: {0:dd.MM.yyyy HH:mm}'}" />
+                                <Label Text="{Binding EndDate, StringFormat='Ende: {0:dd.MM.yyyy HH:mm}'}" />
+                                <Label Text="{Binding Location, StringFormat='Ort: {0}'}" />
+                                <Label Text="{Binding Color, StringFormat='Farbe: {0}'}" />
+                            </VerticalStackLayout>
+                        </Frame>
+                    </DataTemplate>
+                </CollectionView.ItemTemplate>
+            </CollectionView>
+        </Grid>
+
+        <Label Grid.Row="4"
+               Text="{Binding ErrorMessage}"
+               TextColor="Red" />
+    </Grid>
 </ContentPage>
