@@ -6,8 +6,14 @@ public partial class Profil : ContentPage
 	{
 		InitializeComponent();
 		// try resolve with DI to provide services
-		var mauiContextServices = this.Handler?.MauiContext?.Services as System.IServiceProvider;
-		if (mauiContextServices?.GetService(typeof(AllesApp.Services.Supabase.SupabaseUserProfileService)) is AllesApp.Services.Supabase.SupabaseUserProfileService svc)
+		var svc = IPlatformApplication.Current?.Services.GetService<AllesApp.Services.Supabase.SupabaseUserProfileService>();
+		var auth = IPlatformApplication.Current?.Services.GetService<AllesApp.Services.Supabase.SupabaseAuthService>();
+
+		if (svc != null && auth != null)
+		{
+			BindingContext = new ViewModels.ProfilViewModel(svc, auth);
+		}
+		else if (svc != null)
 		{
 			BindingContext = new ViewModels.ProfilViewModel(svc);
 		}

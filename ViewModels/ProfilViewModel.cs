@@ -84,37 +84,37 @@ namespace AllesApp.ViewModels
         public string Profilbild
         {
             get => _profilbild;
-            set { _profilbild = value; OnPropertyChanged(); }
+            set { _profilbild = value; OnPropertyChanged(); UpdateCanSave(); }
         }
 
         public string Name
         {
             get => _name;
-            set { _name = value; OnPropertyChanged(); }
+            set { _name = value; OnPropertyChanged(); UpdateCanSave(); }
         }
 
         public string Beschreibung
         {
             get => _beschreibung;
-            set { _beschreibung = value; OnPropertyChanged(); }
+            set { _beschreibung = value; OnPropertyChanged(); UpdateCanSave(); }
         }
 
         public string Standort
         {
             get => _standort;
-            set { _standort = value; OnPropertyChanged(); }
+            set { _standort = value; OnPropertyChanged(); UpdateCanSave(); }
         }
 
         public DateTime Geburtstag
         {
             get => _geburtstag;
-            set { _geburtstag = value; OnPropertyChanged(); }
+            set { _geburtstag = value; OnPropertyChanged(); UpdateCanSave(); }
         }
 
         public bool IsBusy
         {
             get => _isBusy;
-            set { _isBusy = value; OnPropertyChanged(); }
+            set { _isBusy = value; OnPropertyChanged(); UpdateCanSave(); }
         }
 
         private string _statusMessage;
@@ -134,7 +134,27 @@ namespace AllesApp.ViewModels
         public ICommand SaveCommand { get; set; }
         public ICommand LoadCommand { get; set; }
 
-        public bool CanSave => !IsBusy && !string.IsNullOrWhiteSpace(Email);
+        private bool IsValidEmail(string email)
+        {
+            if (string.IsNullOrWhiteSpace(email)) return false;
+            try
+            {
+                var addr = new System.Net.Mail.MailAddress(email);
+                // System.Net.MailAddress allows "user@host" without a TLD
+                // We add an extra regex check for basic "name@domain.tld" structure
+                if (addr.Address != email) return false;
+
+                return System.Text.RegularExpressions.Regex.IsMatch(email, 
+                    @"^[^@\s]+@[^@\s]+\.[^@\s]+$", 
+                    System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+            }
+            catch
+            {
+                return false;
+            }
+        }
+
+        public bool CanSave => !IsBusy && IsValidEmail(Email);
 
         public ObservableCollection<UserProfile> Freunde { get; set; }
         public ICommand FreundAusgewaehltCommand { get; set; }
@@ -187,6 +207,27 @@ namespace AllesApp.ViewModels
             {
                 await Application.Current.MainPage.Navigation.PopAsync();
             });
+
+            // If we have an auth service, try to load our own profile
+            if (_authService != null)
+            {
+                System.Threading.Tasks.Task.Run(async () => 
+                {
+                    try
+                    {
+                        var curId = await _authService.GetCurrentUserIdAsync();
+                        if (!string.IsNullOrWhiteSpace(curId) && Guid.TryParse(curId, out _))
+                        {
+                            UserId = curId;
+                            MainThread.BeginInvokeOnMainThread(async () => 
+                            {
+                                await LoadAsync();
+                            });
+                        }
+                    }
+                    catch (Exception) { /* ignore */ }
+                });
+            }
         }
 
         private void UpdateCanSave()
@@ -223,15 +264,15 @@ namespace AllesApp.ViewModels
             if (isNew) id = Guid.NewGuid();
 
             // basic validation and normalization
-            if (string.IsNullOrWhiteSpace(Email))
+            if (!IsValidEmail(Email))
             {
-                StatusMessage = "Email ist erforderlich.";
+                StatusMessage = "Email ist erforderlich und muss ein gültiges Format haben.";
                 StatusColor = "Red";
                 return;
             }
 
             var username = string.IsNullOrWhiteSpace(Username) ? (Name?.Replace(" ", "").ToLowerInvariant() ?? $"user{Guid.NewGuid():N}") : Username.Trim();
-            var displayName = string.IsNullOrWhiteSpace(DisplayName) ? Name : DisplayName;
+            var displayName = Name?.Trim();
 
             var model = new UserProfile
             {
@@ -239,7 +280,10 @@ namespace AllesApp.ViewModels
                 Username = username,
                 DisplayName = displayName,
                 Email = Email.Trim(),
-                AvatarUrl = string.IsNullOrWhiteSpace(AvatarUrl) ? null : AvatarUrl.Trim(),
+                AvatarUrl = string.IsNullOrWhiteSpace(Profilbild) ? null : Profilbild.Trim(), // Match UI binding to DB model
+                Bio = Beschreibung?.Trim(),
+                Location = Standort?.Trim(),
+                Birthday = Geburtstag,
                 IsLocalOnly = IsLocalOnly
             };
 
@@ -280,9 +324,24 @@ namespace AllesApp.ViewModels
                 return;
             }
 
+            // If we have an auth service, make sure we use the current user's ID to load if possible.
+            // This overrides any local static ID for the signed-in user.
+            if (_authService != null)
+            {
+                try
+                {
+                    var curId = await _authService.GetCurrentUserIdAsync();
+                    if (!string.IsNullOrWhiteSpace(curId) && Guid.TryParse(curId, out _))
+                    {
+                        UserId = curId;
+                    }
+                }
+                catch { /* ignored */ }
+            }
+
             if (string.IsNullOrWhiteSpace(UserId) || !Guid.TryParse(UserId, out var id))
             {
-                await Application.Current.MainPage.DisplayAlert("Fehler", "Bitte gültige User Id eingeben.", "OK");
+                await Application.Current.MainPage.DisplayAlert("Fehler", "Bitte gültige User Id eingeben oder sich anmelden.", "OK");
                 return;
             }
 
@@ -304,12 +363,17 @@ namespace AllesApp.ViewModels
                 AvatarUrl = loaded.AvatarUrl;
                 IsLocalOnly = loaded.IsLocalOnly;
 
+                // Bind mapped properties that match the UI Fields
                 Name = loaded.DisplayName;
                 Profilbild = loaded.AvatarUrl;
+                Beschreibung = loaded.Bio;
+                Standort = loaded.Location;
+                Geburtstag = loaded.Birthday ?? DateTime.Today;
 
-                StatusMessage = "Profil geladen.";
+                StatusMessage = string.Empty; // clear any previous message without showing 'Profil geladen'
                 StatusColor = "Green";
                 OnPropertyChanged(null);
+                UpdateCanSave();
             }
             catch (Exception ex)
             {
