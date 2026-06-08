@@ -1,23 +1,31 @@
-﻿namespace AllesApp;
+﻿using System;
+using Microsoft.Maui.Controls;
+using Microsoft.Extensions.DependencyInjection;
+using AllesApp.ViewModels;
+
+namespace AllesApp;
 
 public partial class MainPage : ContentPage
 {
-	int count = 0;
+    int count = 0;
 
-	public MainPage()
-	{
-		InitializeComponent();
-	}
+    public MainPage()
+    {
+        InitializeComponent();
 
-	private void OnCounterClicked(object? sender, EventArgs e)
-	{
-		count++;
+        // BindingContext über DI (falls registriert), sonst Fallback
+        BindingContext = App.Services?.GetService<MainPageViewModel>() ?? new MainPageViewModel();
+    }
 
-		if (count == 1)
-			CounterBtn.Text = $"Clicked {count} time";
-		else
-			CounterBtn.Text = $"Clicked {count} times";
+    private void OnCounterClicked(object? sender, EventArgs e)
+    {
+        count++;
 
-		SemanticScreenReader.Announce(CounterBtn.Text);
-	}
+        if (count == 1)
+            CounterBtn.Text = $"Clicked {count} time";
+        else
+            CounterBtn.Text = $"Clicked {count} times";
+
+        SemanticScreenReader.Announce(CounterBtn.Text);
+    }
 }

@@ -1,7 +1,9 @@
 ﻿<?xml version="1.0" encoding="utf-8" ?>
 <ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
              xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
-             x:Class="AllesApp.MainPage">
+             xmlns:viewModels="clr-namespace:AllesApp.ViewModels"
+             x:Class="AllesApp.MainPage"
+             x:DataType="viewModels:MainPageViewModel">
 
     <ScrollView>
         <VerticalStackLayout
@@ -30,6 +32,13 @@
                 SemanticProperties.Hint="Counts the number of times you click"
                 Clicked="OnCounterClicked"
                 HorizontalOptions="Fill" />
+
+            <!-- MVVM-Button zum Navigieren zur ToDo-Liste -->
+            <Button
+                Text="ToDo-Liste"
+                Command="{Binding OpenToDoCommand}"
+                HorizontalOptions="Fill" />
+
         </VerticalStackLayout>
     </ScrollView>
 

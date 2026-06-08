@@ -16,7 +16,13 @@ namespace AllesApp.Models
         [JsonPropertyName("creator_id")]
         public Guid CreatorId { get; set; }
 
-        // Assignment can be to single user or a group
+        [JsonPropertyName("user_id")]
+        public Guid UserId
+        {
+            get => CreatorId;
+            set => CreatorId = value;
+        }
+
         [JsonPropertyName("assigned_to_user_id")]
         public Guid? AssignedToUserId { get; set; }
 
@@ -32,6 +38,8 @@ namespace AllesApp.Models
         [JsonPropertyName("is_completed")]
         public bool IsCompleted { get; set; } = false;
 
-        // Attachments will be handled via a task_attachments join table (task_id, file_id)
+        // Neu: Referenz auf die Liste
+        [JsonPropertyName("list_id")]
+        public Guid? ListId { get; set; }
     }
 }

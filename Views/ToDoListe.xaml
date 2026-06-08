@@ -3,10 +3,48 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
              x:Class="AllesApp.Views.ToDoListe"
              Title="ToDoListe">
-    <VerticalStackLayout>
-        <Label 
-            Text="ToDoListe - lennard müffelt"
-            VerticalOptions="Center" 
-            HorizontalOptions="Center" />
+    <ContentPage.Resources>
+        <ResourceDictionary>
+            <Style x:Key="PriorityLabelStyle" TargetType="Label">
+                <Setter Property="FontAttributes" Value="Bold" />
+            </Style>
+        </ResourceDictionary>
+    </ContentPage.Resources>
+
+    <VerticalStackLayout Padding="12" Spacing="8">
+        <HorizontalStackLayout VerticalOptions="Start">
+            <!-- Picker für die Listen -->
+            <Picker Title="Liste wählen"
+                    ItemsSource="{Binding Lists}"
+                    ItemDisplayBinding="{Binding Name}"
+                    SelectedItem="{Binding SelectedList}"
+                    HorizontalOptions="FillAndExpand"/>
+
+            <Button Text="Neue Liste" Clicked="OnAddListClicked" />
+        </HorizontalStackLayout>
+
+        <HorizontalStackLayout>
+            <Entry x:Name="NewTitle" Placeholder="Neue Aufgabe..." HorizontalOptions="FillAndExpand"/>
+            <Button Text="Hinzufügen" Clicked="OnAddClicked" />
+        </HorizontalStackLayout>
+
+        <CollectionView x:Name="TasksList" ItemsSource="{Binding Tasks}" SelectionMode="None">
+            <CollectionView.ItemTemplate>
+                <DataTemplate>
+                    <Grid ColumnDefinitions="Auto,*,Auto" Padding="6">
+                        <CheckBox IsChecked="{Binding IsCompleted}" VerticalOptions="Center" CheckedChanged="OnTaskCheckedChanged" />
+                        <StackLayout Grid.Column="1" Spacing="2">
+                            <Label Text="{Binding Title}" Style="{StaticResource PriorityLabelStyle}" TextDecorations="{Binding IsCompleted, Converter={StaticResource InvertedBoolConverter}}"/>
+                            <Label Text="{Binding Description}" FontSize="12" TextColor="Gray"/>
+                            <Label Text="{Binding DueDate, StringFormat='Fällig: {0:G}'}" FontSize="12" TextColor="Gray"/>
+                        </StackLayout>
+                        <HorizontalStackLayout Grid.Column="2" Spacing="4" VerticalOptions="Center">
+                            <Button Text="Bearbeiten" Clicked="OnEditClicked" />
+                            <Button Text="Löschen" Clicked="OnDeleteClicked" />
+                        </HorizontalStackLayout>
+                    </Grid>
+                </DataTemplate>
+            </CollectionView.ItemTemplate>
+        </CollectionView>
     </VerticalStackLayout>
 </ContentPage>
