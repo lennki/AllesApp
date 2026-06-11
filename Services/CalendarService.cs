@@ -19,68 +19,10 @@ namespace AllesApp.Services.Calendar
             // Wenn kein Supabase-Repository vorhanden ist, nutze weiterhin die Dummy-Daten
             // (nur Fallback für lokale Entwicklung). Wenn Supabase konfiguriert ist,
             // werden echte Events zur Laufzeit vom Repository geladen.
-            if (_repo == null)
-            {
-                InitializeDummyData();
-            }
+           
         }
 
-        private void InitializeDummyData()
-        {
-            var today = DateTime.Today;
 
-            _events.AddRange(new[]
-            {
-                new CalendarEvent
-                {
-                    Id = Guid.NewGuid(),
-                    Title = "Team Meeting",
-                    Description = "Weekly sync with the team",
-                    StartDate = today.AddHours(10),
-                    EndDate = today.AddHours(11),
-                    Color = "#3498db",
-                    Location = "Conference Room A"
-                },
-                new CalendarEvent
-                {
-                    Id = Guid.NewGuid(),
-                    Title = "Project Deadline",
-                    Description = "Final submission",
-                    StartDate = today.AddDays(3),
-                    EndDate = today.AddDays(3),
-                    AllDay = true,
-                    Color = "#e74c3c"
-                },
-                new CalendarEvent
-                {
-                    Id = Guid.NewGuid(),
-                    Title = "Code Review",
-                    StartDate = today.AddDays(1).AddHours(14),
-                    EndDate = today.AddDays(1).AddHours(15),
-                    Color = "#9b59b6",
-                    Location = "Online"
-                },
-                new CalendarEvent
-                {
-                    Id = Guid.NewGuid(),
-                    Title = "Daily Standup",
-                    IsRecurring = true,
-                    RecurrencePattern = "daily",
-                    RecurrenceEndDate = today.AddDays(30),
-                    StartDate = today.AddHours(9),
-                    EndDate = today.AddHours(9).AddMinutes(15),
-                    Color = "#2ecc71"
-                },
-                new CalendarEvent
-                {
-                    Id = Guid.NewGuid(),
-                    Title = "Lunch Break",
-                    StartDate = today.AddHours(12),
-                    EndDate = today.AddHours(13),
-                    Color = "#f39c12"
-                }
-            });
-        }
 
         // Mapping: EventItem -> CalendarEvent
         private CalendarEvent MapFromEventItem(EventItem item)
@@ -92,8 +34,13 @@ namespace AllesApp.Services.Calendar
                 Description = item.Description,
                 StartDate = item.Start,
                 EndDate = item.End,
-                Location = item.OwnerGroupId != null ? $"Group: {item.OwnerGroupId}" : $"User: {item.OwnerUserId}"
-                // Farbe, Erinnerungen und Recurrence-Felder sind in EventItem nicht vorhanden
+                AllDay = item.AllDay,
+                Location = item.Location,
+                Color = item.Color,
+                ReminderMinutes = item.ReminderMinutes,
+                IsRecurring = item.IsRecurring,
+                RecurrencePattern = item.RecurrencePattern,
+                RecurrenceEndDate = item.RecurrenceEndDate
             };
         }
 
@@ -102,12 +49,17 @@ namespace AllesApp.Services.Calendar
         {
             return new EventItem
             {
-                Id = evt.Id,
                 Title = evt.Title ?? string.Empty,
                 Description = evt.Description,
                 Start = evt.StartDate,
                 End = evt.EndDate,
-                OwnerUserId = Guid.Empty // optional: setzen nach Bedarf / durch UI
+                AllDay = evt.AllDay,
+                Location = evt.Location,
+                Color = evt.Color,
+                ReminderMinutes = evt.ReminderMinutes,
+                IsRecurring = evt.IsRecurring,
+                RecurrencePattern = evt.RecurrencePattern,
+                RecurrenceEndDate = evt.RecurrenceEndDate
             };
         }
 

@@ -38,11 +38,8 @@ namespace AllesApp.Models
         [JsonPropertyName("recurrence_end_date")]
         public DateTime? RecurrenceEndDate { get; set; }
 
-        // optional: owner columns falls vorhanden
-        [JsonPropertyName("owner_user_id")]
-        public Guid OwnerUserId { get; set; }
-
-        [JsonPropertyName("owner_group_id")]
-        public Guid? OwnerGroupId { get; set; }
+        [JsonPropertyName("owner_id")]
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public Guid? OwnerId { get; set; }
     }
 }
