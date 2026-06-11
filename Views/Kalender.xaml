@@ -152,18 +152,93 @@
                                 </Label>
 
                                 <Label Text="{Binding Location, StringFormat='Ort: {0}'}" />
-                                <Label Text="{Binding Color, StringFormat='Farbe: {0}'}" />
+                              
 
-                                <Button Text="Löschen"
-                                        BackgroundColor="DarkRed"
-                                        TextColor="White"
-                                        Command="{Binding Source={x:Reference KalenderPage}, Path=BindingContext.DeleteEventCommand}"
+                                <Button Text="Bearbeiten"
+                                        
+                                        
+                                        Command="{Binding Source={x:Reference KalenderPage}, Path=BindingContext.OpenEditEventCommand}"
                                         CommandParameter="{Binding .}" />
                             </VerticalStackLayout>
                         </Frame>
                     </DataTemplate>
                 </CollectionView.ItemTemplate>
             </CollectionView>
+
+            <!-- Bearbeitungs-Dialog -->
+            <Frame Padding="12"
+                   IsVisible="{Binding IsEditEventFormVisible}"
+>
+                <VerticalStackLayout Spacing="8">
+                    <Label Text="Eintrag bearbeiten"
+                           FontAttributes="Bold"
+                           FontSize="18" />
+
+                    <Entry Placeholder="Titel"
+                           Text="{Binding EditEventTitle, Mode=TwoWay}" />
+
+                    <Entry Placeholder="Beschreibung"
+                           Text="{Binding EditEventDescription, Mode=TwoWay}" />
+
+                    <Entry Placeholder="Ort"
+                           Text="{Binding EditEventLocation, Mode=TwoWay}" />
+
+                    <HorizontalStackLayout Spacing="12">
+                        <CheckBox IsChecked="{Binding EditEventAllDay, Mode=TwoWay}" />
+                        <Label Text="Ganztägig"
+                               VerticalOptions="Center" />
+                    </HorizontalStackLayout>
+
+                    <Label Text="Start" FontAttributes="Bold" />
+                    <VerticalStackLayout Spacing="6">
+                        <DatePicker Date="{Binding EditEventStartDate, Mode=TwoWay}" />
+
+                        <TimePicker Time="{Binding EditEventStartTime, Mode=TwoWay}">
+                            <TimePicker.Triggers>
+                                <DataTrigger TargetType="TimePicker"
+                                             Binding="{Binding EditEventAllDay}"
+                                             Value="True">
+                                    <Setter Property="IsVisible" Value="False" />
+                                </DataTrigger>
+                            </TimePicker.Triggers>
+                        </TimePicker>
+                    </VerticalStackLayout>
+
+                    <Label Text="Ende" FontAttributes="Bold" />
+                    <VerticalStackLayout Spacing="6">
+                        <DatePicker Date="{Binding EditEventEndDate, Mode=TwoWay}"
+                                    MinimumDate="{Binding EditEventStartDate}" />
+
+                        <TimePicker Time="{Binding EditEventEndTime, Mode=TwoWay}">
+                            <TimePicker.Triggers>
+                                <DataTrigger TargetType="TimePicker"
+                                             Binding="{Binding EditEventAllDay}"
+                                             Value="True">
+                                    <Setter Property="IsVisible" Value="False" />
+                                </DataTrigger>
+                            </TimePicker.Triggers>
+                        </TimePicker>
+                    </VerticalStackLayout>
+
+                    <HorizontalStackLayout Spacing="8">
+                        <Button Text="Speichern"
+                                BackgroundColor="Green"
+                                TextColor="White"
+                                Command="{Binding SaveEditEventCommand}"
+                                HorizontalOptions="FillAndExpand" />
+                        <Button Text="Abbrechen"
+                                BackgroundColor="Gray"
+                                TextColor="White"
+                                Command="{Binding CancelEditEventCommand}"
+                                HorizontalOptions="FillAndExpand" />
+                    </HorizontalStackLayout>
+
+                    <Button Text="Löschen"
+                            BackgroundColor="DarkRed"
+                            TextColor="White"
+                            Command="{Binding DeleteSelectedEditEventCommand}" />
+                </VerticalStackLayout>
+            </Frame>
 
             <Label Text="{Binding ErrorMessage}"
                    TextColor="Red" />
