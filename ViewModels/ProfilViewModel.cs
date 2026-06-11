@@ -320,6 +320,30 @@ namespace AllesApp.ViewModels
             OnPropertyChanged(nameof(CanSave));
         }
 
+        private async System.Threading.Tasks.Task LoadAllUsersAsync()
+        {
+            if (_profileService == null)
+                return;
+
+            try
+            {
+                var users = await _profileService.GetAllAsync();
+
+                MainThread.BeginInvokeOnMainThread(() =>
+                {
+                    AlleUser.Clear();
+                    foreach (var user in users)
+                    {
+                        AlleUser.Add(user);
+                    }
+                });
+            }
+            catch (Exception ex)
+            {
+                StatusMessage = "Fehler beim Laden der Benutzerliste: " + ex.Message;
+                StatusColor = "Red";
+            }
+        }
         private async System.Threading.Tasks.Task SaveAsync()
         {
             if (_profileService == null)
@@ -384,6 +408,7 @@ namespace AllesApp.ViewModels
                 UserId = saved.UserId.ToString();
                 StatusMessage = "Profil gespeichert.";
                 StatusColor = "Green";
+                await LoadAllUsersAsync();
             }
             catch (Exception ex)
             {
@@ -405,6 +430,13 @@ namespace AllesApp.ViewModels
             }
 
             // If we have an auth service, make sure we use the current user's ID to load if possible.
+            if (_profileService != null)
+            {
+                System.Threading.Tasks.Task.Run(async () =>
+                {
+                    await LoadAllUsersAsync();
+                });
+            }
             // This overrides any local static ID for the signed-in user.
             if (_authService != null)
             {

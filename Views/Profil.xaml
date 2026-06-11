@@ -166,56 +166,75 @@
                 </VerticalStackLayout>
 
                 <VerticalStackLayout
-                    IsVisible="{Binding IsAddFriendsVisible}"
-                    Margin="0,15,0,0">
+    IsVisible="{Binding IsAddFriendsVisible}"
+    Margin="0,15,0,0"
+    Spacing="10">
 
                     <Label
-                        Text="Alle Benutzer"
-                        FontAttributes="Bold"
-                        FontSize="18"/>
+        Text="Alle Benutzer"
+        FontAttributes="Bold"
+        FontSize="18" />
 
                     <CollectionView
-                        ItemsSource="{Binding AlleUser}">
+        ItemsSource="{Binding AlleUser}"
+        SelectionMode="None">
+
+                        <CollectionView.EmptyView>
+                            <Label
+                Text="Keine Benutzer gefunden."
+                TextColor="Gray"
+                HorizontalOptions="Center"
+                Margin="0,10" />
+                        </CollectionView.EmptyView>
 
                         <CollectionView.ItemTemplate>
-
                             <DataTemplate>
-
                                 <Grid
-                                    ColumnDefinitions="*,Auto"
-                                    Padding="10">
+                    Padding="10"
+                    ColumnDefinitions="Auto,*,Auto"
+                    ColumnSpacing="12">
 
-                                    <VerticalStackLayout>
+                                    <Border
+                        Grid.Column="0"
+                        StrokeShape="RoundRectangle 25"
+                        Stroke="LightGray"
+                        StrokeThickness="1"
+                        HeightRequest="50"
+                        WidthRequest="50">
+                                        <Image
+                            Source="{Binding AvatarUrl}"
+                            Aspect="AspectFill" />
+                                    </Border>
 
+                                    <VerticalStackLayout
+                        Grid.Column="1"
+                        VerticalOptions="Center">
                                         <Label
-                                            Text="{Binding DisplayName}"
-                                            FontAttributes="Bold"/>
-
+                            Text="{Binding DisplayName}"
+                            FontAttributes="Bold"
+                            FontSize="16" />
                                         <Label
-                                            Text="{Binding Username}"
-                                            TextColor="Gray"/>
-
+                            Text="{Binding Username}"
+                            TextColor="Gray"
+                            FontSize="12" />
+                                        <Label
+                            Text="{Binding Location}"
+                            TextColor="Gray"
+                            FontSize="12" />
                                     </VerticalStackLayout>
 
                                     <Button
-                                        Grid.Column="1"
-                                        Text="+"
-                                        WidthRequest="45"
-                                        HeightRequest="45"
-
-                                        Command="{Binding Source={x:Reference ProfilPage},
-                                                          Path=BindingContext.FreundschaftsanfrageSendenCommand}"
-
-                                        CommandParameter="{Binding .}" />
-
+                        Grid.Column="2"
+                        Text="+"
+                        WidthRequest="45"
+                        HeightRequest="45"
+                        Padding="0"
+                        Command="{Binding Source={x:Reference ProfilPage}, Path=BindingContext.FreundschaftsanfrageSendenCommand}"
+                        CommandParameter="{Binding .}" />
                                 </Grid>
-
                             </DataTemplate>
-
                         </CollectionView.ItemTemplate>
-
                     </CollectionView>
-
                 </VerticalStackLayout>
 
                 <VerticalStackLayout Margin="0,20,0,0">
