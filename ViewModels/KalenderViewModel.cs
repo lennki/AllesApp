@@ -31,6 +31,9 @@ namespace AllesApp.ViewModels
         [ObservableProperty]
         private bool _isNewEventFormVisible;
 
+        [ObservableProperty]
+        private bool _isEditEventFormVisible;
+
         private string _newEventTitle = string.Empty;
         public string NewEventTitle
         {
@@ -67,7 +70,6 @@ namespace AllesApp.ViewModels
                 }
             }
         }
-        
 
         private TimeSpan _newEventStartTime = new(9, 0, 0);
         public TimeSpan NewEventStartTime
@@ -95,6 +97,78 @@ namespace AllesApp.ViewModels
         {
             get => _newEventAllDay;
             set => SetProperty(ref _newEventAllDay, value);
+        }
+
+        private Guid _editEventId;
+        public Guid EditEventId
+        {
+            get => _editEventId;
+            set => SetProperty(ref _editEventId, value);
+        }
+
+        private string _editEventTitle = string.Empty;
+        public string EditEventTitle
+        {
+            get => _editEventTitle;
+            set => SetProperty(ref _editEventTitle, value);
+        }
+
+        private string? _editEventDescription;
+        public string? EditEventDescription
+        {
+            get => _editEventDescription;
+            set => SetProperty(ref _editEventDescription, value);
+        }
+
+        private string? _editEventLocation;
+        public string? EditEventLocation
+        {
+            get => _editEventLocation;
+            set => SetProperty(ref _editEventLocation, value);
+        }
+
+        private DateTime _editEventStartDate = DateTime.Today;
+        public DateTime EditEventStartDate
+        {
+            get => _editEventStartDate;
+            set
+            {
+                if (SetProperty(ref _editEventStartDate, value))
+                {
+                    if (EditEventEndDate < value)
+                    {
+                        EditEventEndDate = value;
+                    }
+                }
+            }
+        }
+
+        private TimeSpan _editEventStartTime = new(9, 0, 0);
+        public TimeSpan EditEventStartTime
+        {
+            get => _editEventStartTime;
+            set => SetProperty(ref _editEventStartTime, value);
+        }
+
+        private DateTime _editEventEndDate = DateTime.Today;
+        public DateTime EditEventEndDate
+        {
+            get => _editEventEndDate;
+            set => SetProperty(ref _editEventEndDate, value);
+        }
+
+        private TimeSpan _editEventEndTime = new(10, 0, 0);
+        public TimeSpan EditEventEndTime
+        {
+            get => _editEventEndTime;
+            set => SetProperty(ref _editEventEndTime, value);
+        }
+
+        private bool _editEventAllDay;
+        public bool EditEventAllDay
+        {
+            get => _editEventAllDay;
+            set => SetProperty(ref _editEventAllDay, value);
         }
 
         public KalenderViewModel(CalendarService calendarService)
@@ -125,6 +199,19 @@ namespace AllesApp.ViewModels
             NewEventDescription = null;
             NewEventLocation = null;
             ResetNewEventDefaults(SelectedDate);
+        }
+
+        private void ResetEditEventForm()
+        {
+            EditEventId = Guid.Empty;
+            EditEventTitle = string.Empty;
+            EditEventDescription = null;
+            EditEventLocation = null;
+            EditEventStartDate = SelectedDate.Date;
+            EditEventEndDate = SelectedDate.Date;
+            EditEventStartTime = new TimeSpan(9, 0, 0);
+            EditEventEndTime = new TimeSpan(10, 0, 0);
+            EditEventAllDay = false;
         }
 
         [RelayCommand]
@@ -239,6 +326,125 @@ namespace AllesApp.ViewModels
 
                 ResetNewEventForm();
                 IsNewEventFormVisible = false;
+                await LoadEventsForSelectedDateAsync();
+            }
+            catch (Exception ex)
+            {
+                ErrorMessage = ex.Message;
+            }
+        }
+
+        [RelayCommand]
+        private void OpenEditEvent(CalendarEvent eventData)
+        {
+            EditEventId = eventData.Id;
+            EditEventTitle = eventData.Title;
+            EditEventDescription = eventData.Description;
+            EditEventLocation = eventData.Location;
+            EditEventAllDay = eventData.AllDay;
+
+            EditEventStartDate = eventData.StartDate.Date;
+            EditEventEndDate = eventData.EndDate.Date;
+
+            if (!EditEventAllDay)
+            {
+                EditEventStartTime = eventData.StartDate.TimeOfDay;
+                EditEventEndTime = eventData.EndDate.TimeOfDay;
+            }
+
+            IsEditEventFormVisible = true;
+            SelectedEvent = eventData;
+        }
+
+        [RelayCommand]
+        private void CancelEditEvent()
+        {
+            IsEditEventFormVisible = false;
+            SelectedEvent = null;
+            ResetEditEventForm();
+        }
+
+        [RelayCommand]
+        private async Task SaveEditEventAsync()
+        {
+            try
+            {
+                ErrorMessage = null;
+
+                if (EditEventId == Guid.Empty)
+                {
+                    ErrorMessage = "Kein Eintrag zum Bearbeiten ausgewählt.";
+                    return;
+                }
+
+                if (string.IsNullOrWhiteSpace(EditEventTitle))
+                {
+                    ErrorMessage = "Bitte einen Titel eingeben.";
+                    return;
+                }
+
+                var start = EditEventAllDay
+                    ? EditEventStartDate.Date
+                    : EditEventStartDate.Date.Add(EditEventStartTime);
+
+                var end = EditEventAllDay
+                    ? EditEventEndDate.Date
+                    : EditEventEndDate.Date.Add(EditEventEndTime);
+
+                if (EditEventAllDay)
+                {
+                    if (end.Date < start.Date)
+                    {
+                        ErrorMessage = "Das Enddatum muss nach dem Startdatum liegen.";
+                        return;
+                    }
+                }
+                else
+                {
+                    if (end <= start)
+                    {
+                        ErrorMessage = "Das Enddatum muss nach dem Startdatum liegen.";
+                        return;
+                    }
+                }
+
+                var eventData = new CalendarEvent
+                {
+                    Id = EditEventId,
+                    Title = EditEventTitle.Trim(),
+                    Description = EditEventDescription,
+                    Location = EditEventLocation,
+                    StartDate = start,
+                    EndDate = end,
+                    AllDay = EditEventAllDay
+                };
+
+                await _calendarService.UpdateEventAsync(eventData);
+
+                IsEditEventFormVisible = false;
+                ResetEditEventForm();
+                await LoadEventsForSelectedDateAsync();
+            }
+            catch (Exception ex)
+            {
+                ErrorMessage = ex.Message;
+            }
+        }
+
+        [RelayCommand]
+        private async Task DeleteSelectedEditEventAsync()
+        {
+            if (EditEventId == Guid.Empty)
+                return;
+
+            try
+            {
+                ErrorMessage = null;
+
+                await _calendarService.DeleteEventAsync(EditEventId.ToString());
+
+                IsEditEventFormVisible = false;
+                ResetEditEventForm();
                 await LoadEventsForSelectedDateAsync();
             }
             catch (Exception ex)
