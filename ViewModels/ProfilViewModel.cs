@@ -131,8 +131,27 @@ namespace AllesApp.ViewModels
             set { _statusColor = value; OnPropertyChanged(); }
         }
 
+        private bool _isAddFriendsVisible;
+
+        public bool IsAddFriendsVisible
+        {
+            get => _isAddFriendsVisible;
+            set
+            {
+                _isAddFriendsVisible = value;
+                OnPropertyChanged();
+            }
+        }
+
+        public ObservableCollection<UserProfile> AlleUser { get; set; }
+        public ObservableCollection<FriendRequest> Freundschaftsanfragen { get; set; }
+
         public ICommand SaveCommand { get; set; }
         public ICommand LoadCommand { get; set; }
+        public ICommand FreundeHinzufuegenCommand { get; set; }
+        public ICommand FreundschaftsanfrageSendenCommand { get; set; }
+        public ICommand AnfrageAnnehmenCommand { get; set; }
+        public ICommand AnfrageAblehnenCommand { get; set; }
 
         private bool IsValidEmail(string email)
         {
@@ -157,6 +176,7 @@ namespace AllesApp.ViewModels
         public bool CanSave => !IsBusy && IsValidEmail(Email);
 
         public ObservableCollection<UserProfile> Freunde { get; set; }
+        
         public ICommand FreundAusgewaehltCommand { get; set; }
         public ICommand ToggleFreundeCommand { get; set; }
         public ICommand ZurueckCommand { get; set; }
@@ -177,6 +197,10 @@ namespace AllesApp.ViewModels
         {
             IsOwnProfile = true;
             Freunde = new ObservableCollection<UserProfile>();
+            AlleUser = new ObservableCollection<UserProfile>();
+
+            Freundschaftsanfragen =
+                new ObservableCollection<FriendRequest>();
 
             // default sample values
             Username = "maxmustermann";
@@ -199,6 +223,62 @@ namespace AllesApp.ViewModels
                     var freundVm = new ProfilViewModel();
                     await Application.Current.MainPage.Navigation.PushAsync(new Views.Profil(freundVm));
                 }
+            });
+
+            FreundeHinzufuegenCommand =
+                new Command(() =>
+            {
+                IsAddFriendsVisible =
+                    !IsAddFriendsVisible;
+            });
+
+            FreundschaftsanfrageSendenCommand =
+                new Command<UserProfile>(async (user) =>
+            {
+                if (user == null)
+                    return;
+
+                await Application.Current.MainPage.DisplayAlert(
+                    "Freundschaftsanfrage",
+                    $"Anfrage an {user.DisplayName} gesendet.",
+                    "OK");
+
+                // Hier später Supabase Insert
+            });
+
+            AnfrageAnnehmenCommand =
+                new Command<FriendRequest>(async request =>
+            {
+                if (request == null)
+                    return;
+
+                Freundschaftsanfragen.Remove(request);
+
+                await Application.Current.MainPage.DisplayAlert(
+                    "Freundschaft",
+                    "Freundschaftsanfrage angenommen.",
+                    "OK");
+
+                // Hier später:
+                // Anfrage accepted setzen
+                // Freunde Tabelle befüllen
+            });
+
+            AnfrageAblehnenCommand =
+                new Command<FriendRequest>(async request =>
+            {
+                if (request == null)
+                    return;
+
+                Freundschaftsanfragen.Remove(request);
+
+                await Application.Current.MainPage.DisplayAlert(
+                    "Freundschaft",
+                    "Freundschaftsanfrage abgelehnt.",
+                    "OK");
+
+                // Hier später:
+                // Anfrage rejected setzen
             });
 
             ToggleFreundeCommand = new Command(() => IsFreundeSichtbar = !IsFreundeSichtbar);

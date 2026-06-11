@@ -97,7 +97,7 @@
             <!-- Freundesliste -->
             <VerticalStackLayout IsVisible="{Binding IsOwnProfile}" Margin="0,30,0,0" HorizontalOptions="Fill">
 
-                <Button Text="Freunde anzeigen" 
+                <!--<Button Text="Freunde anzeigen" 
                         Command="{Binding ToggleFreundeCommand}" 
                         HorizontalOptions="Center" 
                         Margin="0,0,0,10">
@@ -106,7 +106,37 @@
                             <Setter Property="Text" Value="Freunde ausblenden"/>
                         </DataTrigger>
                     </Button.Triggers>
-                </Button>
+                </Button>-->
+
+                <HorizontalStackLayout
+                    HorizontalOptions="Center"
+                    Spacing="10">
+
+                    <Button
+                        Text="Freunde anzeigen"
+                        Command="{Binding ToggleFreundeCommand}">
+
+                        <Button.Triggers>
+
+                            <DataTrigger
+                                TargetType="Button"
+                                Binding="{Binding IsFreundeSichtbar}"
+                                Value="True">
+
+                                <Setter Property="Text"
+                                    Value="Freunde ausblenden"/>
+
+                            </DataTrigger>
+
+                        </Button.Triggers>
+
+                    </Button>
+
+                    <Button
+                        Text="➕ Freund hinzufügen"
+                        Command="{Binding FreundeHinzufuegenCommand}" />
+
+                </HorizontalStackLayout>
 
                 <VerticalStackLayout IsVisible="{Binding IsFreundeSichtbar}">
                     <BoxView HeightRequest="1" Color="LightGray" Margin="0,0,0,10" />
@@ -133,6 +163,110 @@
                             </DataTemplate>
                         </CollectionView.ItemTemplate>
                     </CollectionView>
+                </VerticalStackLayout>
+
+                <VerticalStackLayout
+                    IsVisible="{Binding IsAddFriendsVisible}"
+                    Margin="0,15,0,0">
+
+                    <Label
+                        Text="Alle Benutzer"
+                        FontAttributes="Bold"
+                        FontSize="18"/>
+
+                    <CollectionView
+                        ItemsSource="{Binding AlleUser}">
+
+                        <CollectionView.ItemTemplate>
+
+                            <DataTemplate>
+
+                                <Grid
+                                    ColumnDefinitions="*,Auto"
+                                    Padding="10">
+
+                                    <VerticalStackLayout>
+
+                                        <Label
+                                            Text="{Binding DisplayName}"
+                                            FontAttributes="Bold"/>
+
+                                        <Label
+                                            Text="{Binding Username}"
+                                            TextColor="Gray"/>
+
+                                    </VerticalStackLayout>
+
+                                    <Button
+                                        Grid.Column="1"
+                                        Text="+"
+                                        WidthRequest="45"
+                                        HeightRequest="45"
+
+                                        Command="{Binding Source={x:Reference ProfilPage},
+                                                          Path=BindingContext.FreundschaftsanfrageSendenCommand}"
+
+                                        CommandParameter="{Binding .}" />
+
+                                </Grid>
+
+                            </DataTemplate>
+
+                        </CollectionView.ItemTemplate>
+
+                    </CollectionView>
+
+                </VerticalStackLayout>
+
+                <VerticalStackLayout Margin="0,20,0,0">
+
+                    <Label
+                        Text="Freundschaftsanfragen"
+                        FontAttributes="Bold"
+                        FontSize="18"/>
+
+                    <CollectionView
+                        ItemsSource="{Binding Freundschaftsanfragen}">
+
+                        <CollectionView.ItemTemplate>
+
+                            <DataTemplate>
+
+                                <VerticalStackLayout Padding="10">
+
+                                    <Label
+                                        Text="{Binding SenderName}"
+                                        FontAttributes="Bold"/>
+
+                                    <HorizontalStackLayout
+                                        Spacing="10">
+
+                                        <Button
+                                            Text="Annehmen"
+
+                                            Command="{Binding Source={x:Reference ProfilPage},
+                                                              Path=BindingContext.AnfrageAnnehmenCommand}"
+
+                                            CommandParameter="{Binding .}" />
+
+                                        <Button
+                                            Text="Ablehnen"
+
+                                            Command="{Binding Source={x:Reference ProfilPage},
+                                                              Path=BindingContext.AnfrageAblehnenCommand}"
+
+                                            CommandParameter="{Binding .}" />
+
+                                    </HorizontalStackLayout>
+
+                                </VerticalStackLayout>
+
+                            </DataTemplate>
+
+                        </CollectionView.ItemTemplate>
+
+                    </CollectionView>
+
                 </VerticalStackLayout>
             </VerticalStackLayout>
 
