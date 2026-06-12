@@ -6,13 +6,16 @@ using System.Runtime.CompilerServices;
 using System.Windows.Input;
 using Microsoft.Maui.Controls;
 using AllesApp.Models;
+using AllesApp.Services.Supabase;
 
 namespace AllesApp.ViewModels
 {
     public class ProfilViewModel : INotifyPropertyChanged
     {
-        private readonly AllesApp.Services.Supabase.SupabaseUserProfileService? _profileService;
-        private readonly AllesApp.Services.Supabase.SupabaseAuthService? _authService;
+        private readonly SupabaseUserProfileService? _profileService;
+        private readonly SupabaseAuthService? _authService;
+        private readonly SupabaseFriendRequestService? _friendRequestService;
+        private readonly SupabaseFriendService? _friendService;
 
         // local UI-backed fields (keep existing design bindings)
         private string _profilbild;
@@ -186,10 +189,12 @@ namespace AllesApp.ViewModels
             InitializeDefaults();
         }
 
-        public ProfilViewModel(AllesApp.Services.Supabase.SupabaseUserProfileService profileService, AllesApp.Services.Supabase.SupabaseAuthService authService = null)
+        public ProfilViewModel(SupabaseUserProfileService profileService, SupabaseAuthService authService, SupabaseFriendRequestService friendRequestService, SupabaseFriendService friendService)
         {
             _profileService = profileService;
             _authService = authService;
+            _friendRequestService = friendRequestService;
+            _friendService = friendService;
             InitializeDefaults();
         }
 
@@ -220,8 +225,8 @@ namespace AllesApp.ViewModels
             {
                 if (freund != null)
                 {
-                    var freundVm = new ProfilViewModel();
-                    await Application.Current.MainPage.Navigation.PushAsync(new Views.Profil(freundVm));
+                    var profilePage = IPlatformApplication.Current.Services.GetRequiredService<Views.Profil>();
+                    await Application.Current.MainPage.Navigation.PushAsync(profilePage);
                 }
             });
 
@@ -233,52 +238,64 @@ namespace AllesApp.ViewModels
             });
 
             FreundschaftsanfrageSendenCommand =
-                new Command<UserProfile>(async (user) =>
+            new Command<UserProfile>(async user =>
             {
                 if (user == null)
                     return;
 
+                var request = new FriendRequest
+                {
+                    SenderId = Guid.Parse(UserId),
+                    ReceiverId = user.UserId,
+                    Status = "pending"
+                };
+
+                await _friendRequestService.AddAsync(request);
+
                 await Application.Current.MainPage.DisplayAlert(
-                    "Freundschaftsanfrage",
+                    "Freundschaft",
                     $"Anfrage an {user.DisplayName} gesendet.",
                     "OK");
-
-                // Hier später Supabase Insert
             });
 
             AnfrageAnnehmenCommand =
-                new Command<FriendRequest>(async request =>
+            new Command<FriendRequest>(async request =>
             {
-                if (request == null)
-                    return;
+                request.Status = "accepted";
+
+                await _friendRequestService
+                    .UpdateAsync(
+                        request.Id,
+                        request);
+
+                var currentUserId = Guid.Parse(await _authService.GetCurrentUserIdAsync());
+
+                await _friendService.AddAsync(
+                    new Friend
+                    {
+                        UserId = currentUserId,
+                        FriendId = request.SenderId
+                    });
+
+                Console.WriteLine("new Friend created");
 
                 Freundschaftsanfragen.Remove(request);
 
-                await Application.Current.MainPage.DisplayAlert(
-                    "Freundschaft",
-                    "Freundschaftsanfrage angenommen.",
-                    "OK");
-
-                // Hier später:
-                // Anfrage accepted setzen
-                // Freunde Tabelle befüllen
+                await LoadFriendsAsync();
+                Console.WriteLine("Fertig");
             });
 
             AnfrageAblehnenCommand =
-                new Command<FriendRequest>(async request =>
+            new Command<FriendRequest>(async request =>
             {
-                if (request == null)
-                    return;
+                request.Status = "rejected";
+
+                await _friendRequestService
+                    .UpdateAsync(
+                        request.Id,
+                        request);
 
                 Freundschaftsanfragen.Remove(request);
-
-                await Application.Current.MainPage.DisplayAlert(
-                    "Freundschaft",
-                    "Freundschaftsanfrage abgelehnt.",
-                    "OK");
-
-                // Hier später:
-                // Anfrage rejected setzen
             });
 
             ToggleFreundeCommand = new Command(() => IsFreundeSichtbar = !IsFreundeSichtbar);
@@ -486,6 +503,10 @@ namespace AllesApp.ViewModels
                 StatusColor = "Green";
                 OnPropertyChanged(null);
                 UpdateCanSave();
+
+                await LoadAllUsersAsync();
+                await LoadFriendRequestsAsync();
+                await LoadFriendsAsync();
             }
             catch (Exception ex)
             {
@@ -495,6 +516,66 @@ namespace AllesApp.ViewModels
             finally
             {
                 IsBusy = false;
+            }
+        }
+
+        private async Task LoadFriendRequestsAsync()
+        {
+            if (_friendRequestService == null)
+                return;
+
+            var requests =
+                await _friendRequestService.GetAllAsync();
+
+            Freundschaftsanfragen.Clear();
+
+            foreach (var request in requests)
+            {
+                if (request.ReceiverId != Guid.Parse(UserId))
+                    continue;
+
+                if (request.Status != "pending")
+                    continue;
+
+                var sender =
+                    await _profileService.GetAsync(
+                        request.SenderId);
+
+                request.SenderName =
+                    sender?.DisplayName ??
+                    sender?.Username ??
+                    "Unbekannt";
+
+                Freundschaftsanfragen.Add(request);
+            }
+        }
+
+        private async Task LoadFriendsAsync()
+        {
+            if (_friendService == null)
+                return;
+
+            Freunde.Clear();
+
+            var allFriends =
+                await _friendService.GetAllAsync();
+
+            Console.WriteLine("Alle Freunde geladen.");
+
+            var currentUserId =
+                Guid.Parse(UserId);
+
+            foreach (var relation in allFriends)
+            {
+                if (relation.UserId != currentUserId)
+                    continue;
+
+                var profile =
+                    await _profileService.GetAsync(
+                        relation.FriendId);
+
+                if (profile != null)
+                    Freunde.Add(profile);
             }
         }
 

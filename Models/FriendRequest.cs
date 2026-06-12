@@ -22,4 +22,7 @@ public class FriendRequest
 
     [JsonPropertyName("created_at")]
     public DateTime CreatedAt { get; set; }
+
+    [JsonIgnore]
+    public string SenderName { get; set; }
 }

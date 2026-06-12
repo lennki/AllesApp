@@ -2,6 +2,7 @@
 using AllesApp.Services;
 using AllesApp.ViewModels;
 using AllesApp.Views;
+using AllesApp.Services.Supabase;
 
 namespace AllesApp;
 
@@ -21,21 +22,29 @@ public static class MauiProgram
 
 		// Dienste registrieren
 		builder.Services.AddSingleton<ILoginService, LoginService>();
+		builder.Services.AddSingleton<SupabaseUserProfileService>();
+		builder.Services.AddSingleton<SupabaseFriendRequestService>();
+		builder.Services.AddSingleton<SupabaseFriendService>();
+		builder.Services.AddSingleton<SupabaseAuthService>();
 
-		// Views und ViewModels registrieren
-		builder.Services.AddTransient<LoginViewModel>();
+        // Views und ViewModels registrieren
+        builder.Services.AddTransient<LoginViewModel>();
 		builder.Services.AddTransient<Login>();
 		builder.Services.AddTransient<KarteViewModel>();
 		builder.Services.AddTransient<Karte>();
 		builder.Services.AddSingleton<AppShellViewModel>();
+		builder.Services.AddSingleton<Profil>();
+		builder.Services.AddSingleton<ProfilViewModel>();
 
-		// Register ProfilViewModel so DI can inject SupabaseUserProfileService when available
-		builder.Services.AddTransient<AllesApp.ViewModels.ProfilViewModel>(sp =>
-		{
-			var svc = sp.GetService<Services.Supabase.SupabaseUserProfileService>();
-			var auth = sp.GetService<Services.Supabase.SupabaseAuthService>();
-			return new AllesApp.ViewModels.ProfilViewModel(svc, auth);
-		});
+        // Register ProfilViewModel so DI can inject SupabaseUserProfileService when available
+  //      builder.Services.AddTransient<ProfilViewModel>(sp =>
+		//{
+		//	var profilService = sp.GetRequiredService<SupabaseUserProfileService>();
+		//	var authService = sp.GetRequiredService<SupabaseAuthService>();
+		//	var friendRequestService = sp.GetRequiredService<SupabaseFriendRequestService>();
+		//	var friendService = sp.GetRequiredService<SupabaseFriendService>();
+		//	return new ProfilViewModel(profilService, authService, friendRequestService, friendService);
+  //      });
 
 		// Supabase settings from environment variables (or set them in platform-specific code)
 		var supabaseUrl = Environment.GetEnvironmentVariable("SUPABASE_URL");
