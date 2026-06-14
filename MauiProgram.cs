@@ -55,13 +55,13 @@ public static class MauiProgram
 			builder.Services.AddSingleton<Services.Supabase.SupabaseAuthService>();
 
             // Register repositories for common types
-            builder.Services.AddSingleton(sp => new Services.Supabase.SupabaseRepository<AllesApp.Models.TaskItem>(supaClient, "tasks"));
+            builder.Services.AddSingleton(sp => new Services.Supabase.SupabaseRepository<AllesApp.Models.TaskItem>(supaClient, "todos"));
             builder.Services.AddSingleton(sp => new Services.Supabase.SupabaseRepository<AllesApp.Models.EventItem>(supaClient, "events"));
             builder.Services.AddSingleton(sp => new Services.Supabase.SupabaseRepository<AllesApp.Models.ChatMessage>(supaClient, "chat_messages"));
             builder.Services.AddSingleton(sp => new Services.Supabase.SupabaseRepository<AllesApp.Models.FileResource>(supaClient, "files"));
 
-            // Neue Registrierung: TaskList-Repository (Tabelle z. B. "task_lists")
-            builder.Services.AddSingleton(sp => new Services.Supabase.SupabaseRepository<AllesApp.Models.TaskList>(supaClient, "task_lists"));
+            // TaskList-Repository: auf deine Tabelle "todo_lists" zeigen
+            builder.Services.AddSingleton(sp => new Services.Supabase.SupabaseRepository<AllesApp.Models.TaskList>(supaClient, "todo_lists"));
 
             // ToDoListe ViewModel (uses Task repository, list repository and auth)
             builder.Services.AddTransient<AllesApp.ViewModels.ToDoListeViewModel>(sp =>

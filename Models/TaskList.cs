@@ -9,7 +9,7 @@ namespace AllesApp.Models
         public string Name { get; set; }
 
         // Owner / Creator
-        [JsonPropertyName("creator_id")]
-        public Guid CreatorId { get; set; }
+        [JsonPropertyName("user_id")]
+        public Guid UserId { get; set; }
     }
 }

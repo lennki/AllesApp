@@ -7,39 +7,45 @@ namespace AllesApp.Models
 
     public class TaskItem : Entity
     {
+        // Supabase: title
         [JsonPropertyName("title")]
         public string Title { get; set; }
 
-        [JsonPropertyName("description")]
-        public string? Description { get; set; }
+        // Supabase: notes
+        [JsonPropertyName("notes")]
+        public string? Notes { get; set; }
 
-        [JsonPropertyName("creator_id")]
-        public Guid CreatorId { get; set; }
-
-        [JsonPropertyName("user_id")]
-        public Guid UserId
-        {
-            get => CreatorId;
-            set => CreatorId = value;
-        }
-
-        [JsonPropertyName("assigned_to_user_id")]
-        public Guid? AssignedToUserId { get; set; }
-
-        [JsonPropertyName("assigned_to_group_id")]
-        public Guid? AssignedToGroupId { get; set; }
-
-        [JsonPropertyName("due_date")]
-        public DateTime? DueDate { get; set; }
-
-        [JsonPropertyName("priority")]
-        public TaskPriority Priority { get; set; } = TaskPriority.Normal;
-
-        [JsonPropertyName("is_completed")]
-        public bool IsCompleted { get; set; } = false;
-
-        // Neu: Referenz auf die Liste
+        // Supabase: list_id
         [JsonPropertyName("list_id")]
         public Guid? ListId { get; set; }
+
+        // Supabase: status ("open", "complete", "incomplete")
+        [JsonPropertyName("status")]
+        public string Status { get; set; } = "open";
+
+        // Supabase: due_at
+        [JsonPropertyName("due_at")]
+        public DateTime? DueAt { get; set; }
+
+        // Neu: priority mapped to DB-Spalte "priority" als String-Enum
+        [JsonPropertyName("priority")]
+        [JsonConverter(typeof(JsonStringEnumConverter))]
+        public TaskPriority Priority { get; set; } = TaskPriority.Normal;
+
+        // Serialisiertes UserId-Feld falls benötigt
+        [JsonPropertyName("user_id")]
+        public Guid? UserId { get; set; }
+
+        // Aliase / UI-only
+        [JsonIgnore]
+        public bool IsCompleted
+        {
+            get => string.Equals(Status, "complete", StringComparison.OrdinalIgnoreCase);
+            set => Status = value ? "complete" : "open";
+        }
+
+        // Falls du noch alte Namen im Code hast, markiere sie JsonIgnore
+        [JsonIgnore]
+        public string? Description { get => Notes; set => Notes = value; }
     }
 }

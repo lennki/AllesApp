@@ -3,7 +3,6 @@ using AllesApp.Services.Supabase;
 using Microsoft.Maui.Controls;
 using System;
 using System.Collections.ObjectModel;
-using System.Diagnostics;
 using System.Linq;
 using System.Threading.Tasks;
 using System.Windows.Input;
@@ -27,7 +26,6 @@ namespace AllesApp.ViewModels
             {
                 _selectedList = value;
                 OnPropertyChanged();
-                // bei Auswahl der Liste neu laden
                 if (_selectedList != null)
                     _ = LoadTasksForSelectedListAsync();
             }
@@ -59,7 +57,6 @@ namespace AllesApp.ViewModels
             AddListCommand = new Command(async () => await AddListInteractiveAsync());
         }
 
-        // Gesamt-Ladevorgang: Listen zuerst, dann Tasks der ausgewählten Liste
         public async Task LoadAsync()
         {
             if (IsBusy) return;
@@ -67,7 +64,6 @@ namespace AllesApp.ViewModels
             try
             {
                 await LoadListsAsync();
-                // setze eine Standard-Auswahl, falls noch keine
                 if (SelectedList == null && Lists.Any()) SelectedList = Lists.First();
             }
             finally
@@ -83,7 +79,7 @@ namespace AllesApp.ViewModels
             if (!Guid.TryParse(userIdStr, out var userId)) { Lists.Clear(); return; }
 
             var allLists = await _listRepo.GetAllAsync();
-            var mine = allLists.Where(l => l.CreatorId == userId).OrderBy(l => l.Name);
+            var mine = allLists.Where(l => l.UserId == userId).OrderBy(l => l.Name);
 
             Lists.Clear();
             foreach (var l in mine) Lists.Add(l);
@@ -95,13 +91,10 @@ namespace AllesApp.ViewModels
             IsBusy = true;
             try
             {
-                var userIdStr = await _auth.GetCurrentUserIdAsync();
-                if (string.IsNullOrEmpty(userIdStr)) { Tasks.Clear(); return; }
-                if (!Guid.TryParse(userIdStr, out var userId)) { Tasks.Clear(); return; }
-
+                // Einfach alle Tasks für die ausgewählte Liste laden
                 var all = await _repo.GetAllAsync();
-                var mine = all.Where(t => (t.CreatorId == userId || t.AssignedToUserId == userId) && t.ListId == SelectedList.Id)
-                              .OrderByDescending(t => t.Priority).ThenBy(t => t.DueDate);
+                var mine = all.Where(t => t.ListId == SelectedList.Id)
+                              .OrderBy(t => t.DueAt);
 
                 Tasks.Clear();
                 foreach (var t in mine) Tasks.Add(t);
@@ -117,12 +110,16 @@ namespace AllesApp.ViewModels
             if (item == null) throw new ArgumentNullException(nameof(item));
             if (SelectedList == null) throw new InvalidOperationException("Keine Liste ausgewählt");
 
-            var userIdStr = await _auth.GetCurrentUserIdAsync();
-            if (!Guid.TryParse(userIdStr, out var userId)) throw new InvalidOperationException("Current user not available");
-
-            item.CreatorId = userId;
-            item.CreatedAt = DateTime.UtcNow;
+            // Setze ListId und Default-Status (Supabase-Felder)
             item.ListId = SelectedList.Id;
+            item.Status = "open";
+            item.CreatedAt = DateTime.UtcNow;
+
+            var userIdStr = await _auth.GetCurrentUserIdAsync();
+            if (Guid.TryParse(userIdStr, out var userId))
+            {
+                item.UserId = userId;
+            }
 
             var created = await _repo.AddAsync(item);
             if (created != null)
@@ -160,7 +157,7 @@ namespace AllesApp.ViewModels
             var userIdStr = await _auth.GetCurrentUserIdAsync();
             if (!Guid.TryParse(userIdStr, out var userId)) throw new InvalidOperationException("Current user not available");
 
-            var list = new TaskList { Name = name.Trim(), CreatorId = userId };
+            var list = new TaskList { Name = name.Trim(), UserId = userId };
             var created = await _listRepo.AddAsync(list);
             if (created != null)
             {
@@ -170,10 +167,8 @@ namespace AllesApp.ViewModels
             return created;
         }
 
-        // Helper, falls UI aus CodeBehind interaktiv einen Namen abfragt
         public async Task AddListInteractiveAsync()
         {
-            // placeholder - UI prompt wird im CodeBehind aufgerufen und ruft AddListAsync(name)
             await Task.CompletedTask;
         }
     }

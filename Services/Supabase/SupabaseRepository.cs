@@ -62,6 +62,7 @@ namespace AllesApp.Services.Supabase
             if (typeof(T).Name == nameof(AllesApp.Models.UserProfile) && _table == "user_profiles") key = "user_id";
             var resp = await _client.Http.PatchAsJsonAsync($"/rest/v1/{_table}?{key}=eq.{id}&select=*", item);
             var json = await resp.Content.ReadAsStringAsync();
+            System.Diagnostics.Debug.WriteLine($"Supabase PATCH {_table}: {resp.StatusCode} - {json}");
             if (!resp.IsSuccessStatusCode)
             {
                 throw new InvalidOperationException($"Supabase PATCH failed {resp.StatusCode}: {json}");
@@ -80,6 +81,6 @@ namespace AllesApp.Services.Supabase
             {
                 throw new InvalidOperationException($"Supabase DELETE failed {resp.StatusCode}: {json}");
             }
-        }
+        } 
     }
 }

@@ -39,7 +39,16 @@ namespace AllesApp.Views
         {
             var name = await DisplayPromptAsync("Neue Liste", "Name der Liste:");
             if (string.IsNullOrWhiteSpace(name)) return;
-            await _vm.AddListAsync(name);
+
+            try
+            {
+                await _vm.AddListAsync(name);
+            }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Debug.WriteLine($"AddList error: {ex}");
+                await DisplayAlert("Fehler beim Anlegen", ex.Message, "OK");
+            }
         }
 
         private async void OnAddClicked(object sender, EventArgs e)
@@ -47,8 +56,16 @@ namespace AllesApp.Views
             var title = NewTitle.Text?.Trim();
             if (string.IsNullOrEmpty(title)) return;
             var item = new TaskItem { Title = title };
-            await _vm.AddAsync(item);
-            NewTitle.Text = string.Empty;
+            try
+            {
+                await _vm.AddAsync(item);
+                NewTitle.Text = string.Empty;
+            }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Debug.WriteLine($"Add task error: {ex}");
+                await DisplayAlert("Fehler beim Hinzufügen", ex.Message, "OK");
+            }
         }
 
         private async void OnDeleteClicked(object sender, EventArgs e)
@@ -68,12 +85,24 @@ namespace AllesApp.Views
             }
         }
 
+        // nur die relevanten Methoden zeigen - geändert: OnTaskCheckedChanged setzt Status
         private async void OnTaskCheckedChanged(object sender, CheckedChangedEventArgs e)
         {
             if (sender is CheckBox cb && cb.BindingContext is TaskItem t)
             {
-                t.IsCompleted = e.Value;
-                await _vm.UpdateAsync(t);
+                try
+                {
+                    // Map Checkbox to status field expected by Supabase
+                    t.Status = e.Value ? "complete" : "open";
+                    await _vm.UpdateAsync(t);
+                }
+                catch(Exception ex)
+                {
+                    System.Diagnostics.Debug.WriteLine($"Update task error: {ex}");
+                    await DisplayAlert("Fehler beim Aktualisieren", ex.Message, "OK");
+                    // optional: undo UI-change
+                    cb.IsChecked = !e.Value;
+                }
             }
         }
     }
