@@ -6,7 +6,9 @@ public partial class AIChat : ContentPage
 	{
 		InitializeComponent();
 
-		var vm = new ViewModels.AIChatViewModel();
+		// Try to resolve ViewModel from MAUI DI container; fall back to parameterless ctor for design-time
+		var services = Application.Current?.Handler?.MauiContext?.Services;
+		var vm = services?.GetService(typeof(ViewModels.AIChatViewModel)) as ViewModels.AIChatViewModel ?? new ViewModels.AIChatViewModel();
 		BindingContext = vm;
 
 		// scroll to newest message when added

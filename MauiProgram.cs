@@ -1,4 +1,6 @@
 ﻿using Microsoft.Extensions.Logging;
+using System.IO;
+using System.Text.Json;
 using AllesApp.Services;
 using AllesApp.ViewModels;
 using AllesApp.Views;
@@ -10,6 +12,24 @@ public static class MauiProgram
     public static MauiApp CreateMauiApp()
     {
         var builder = MauiApp.CreateBuilder();
+        // Try loading optional local configuration from appsettings.json (not committed)
+        // Note: AddJsonFile extension may not be available on all platforms; read manually instead.
+        string _localGeminiKey = null;
+        string _localGeminiModel = null;
+        try
+        {
+            if (File.Exists("appsettings.json"))
+            {
+                var json = File.ReadAllText("appsettings.json");
+                using var doc = JsonDocument.Parse(json);
+                if (doc.RootElement.TryGetProperty("GoogleGemini", out var g))
+                {
+                    if (g.TryGetProperty("ApiKey", out var k)) _localGeminiKey = k.GetString();
+                    if (g.TryGetProperty("Model", out var m)) _localGeminiModel = m.GetString();
+                }
+            }
+        }
+        catch { }
         builder
             .UseMauiApp<App>()
             .UseMauiMaps()
@@ -21,6 +41,23 @@ public static class MauiProgram
 
         // Dienste registrieren
         builder.Services.AddSingleton<ILoginService, LoginService>();
+
+        // AI services (Google Gemini scaffold)
+        // Read API key and model from configuration (appsettings.json or environment)
+        var geminiModel = _localGeminiModel ?? Environment.GetEnvironmentVariable("GOOGLE_GEMINI_MODEL") ?? "gemini-lite";
+        var geminiKey = _localGeminiKey ?? Environment.GetEnvironmentVariable("GOOGLE_API_KEY");
+        var geminiSettings = new Services.AI.GoogleGeminiSettings
+        {
+            ApiKey = geminiKey,
+            Model = geminiModel
+        };
+        builder.Services.AddSingleton(geminiSettings);
+        // Ensure HttpClient is available and register GoogleGeminiService as the IAIService implementation
+        builder.Services.AddSingleton<System.Net.Http.HttpClient>();
+        builder.Services.AddSingleton<Services.AI.IAIService>(sp => new Services.AI.GoogleGeminiService(sp.GetRequiredService<System.Net.Http.HttpClient>(), geminiSettings));
+
+        // Tool runner for structured tool-calls from AI
+        builder.Services.AddSingleton<Services.Tools.IToolRunner, Services.Tools.SimpleToolRunner>();
 
         // Views und ViewModels registrieren
         builder.Services.AddTransient<LoginViewModel>();
@@ -37,7 +74,7 @@ public static class MauiProgram
         builder.Services.AddTransient<AllesApp.ViewModels.KalenderViewModel>();
         builder.Services.AddTransient<AllesApp.Views.Kalender>();
 
-        // Chat service and viewmodel
+        // Chat service and viewmodel (from remote)
         builder.Services.AddSingleton(sp => new AllesApp.Services.Chat.ChatService(
             sp.GetService<Services.Supabase.SupabaseRepository<AllesApp.Models.ChatMessage>>()
         ));
@@ -48,6 +85,9 @@ public static class MauiProgram
             return new AllesApp.ViewModels.ChatViewModel(svc, auth);
         });
         builder.Services.AddTransient<AllesApp.Views.Chat>();
+
+        // AI Chat ViewModel (from stashed changes)
+        builder.Services.AddTransient<AllesApp.ViewModels.AIChatViewModel>();
 
         // Register ProfilViewModel so DI can inject SupabaseUserProfileService when available
         builder.Services.AddTransient<AllesApp.ViewModels.ProfilViewModel>(sp =>

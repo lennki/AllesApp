@@ -30,8 +30,19 @@ namespace AllesApp.ViewModels
 
         public ICommand SendCommand { get; }
 
-        public AIChatViewModel()
+        private readonly Services.AI.IAIService _aiService;
+        private readonly Services.Tools.IToolRunner _toolRunner;
+
+        // parameterless ctor kept for design-time; if DI is available prefer the other ctor
+        public AIChatViewModel() : this(null, null)
         {
+        }
+
+        public AIChatViewModel(Services.AI.IAIService aiService, Services.Tools.IToolRunner toolRunner)
+        {
+            _aiService = aiService;
+            _toolRunner = toolRunner;
+
             // sample starting messages
             Messages.Add(new ChatBubble { Text = "Willkommen im KI-Chat! Frag mich etwas.", IsMine = false, SentAt = DateTime.Now });
 
@@ -60,21 +71,42 @@ namespace AllesApp.ViewModels
             var userMsg = new ChatBubble { Text = text, IsMine = true, SentAt = DateTime.Now };
             Messages.Add(userMsg);
 
-            // simulate AI thinking and reply
+            // call AI service
             IsBusy = true;
             try
             {
-                await Task.Delay(800); // simulate network / processing
-
-                var reply = new ChatBubble
+                if (_aiService == null)
                 {
-                    Text = "(Simulierter KI-Antwort) Ich habe deine Nachricht erhalten: '" + text + "'",
-                    IsMine = false,
-                    SentAt = DateTime.Now
-                };
+                    // fallback simulated reply
+                    await Task.Delay(500);
+                    var reply = new ChatBubble { Text = "(Simulierter KI-Antwort) Ich habe deine Nachricht erhalten: '" + text + "'", IsMine = false, SentAt = DateTime.Now };
+                    MainThread.BeginInvokeOnMainThread(() => Messages.Add(reply));
+                    return;
+                }
 
-                // ensure UI thread
-                MainThread.BeginInvokeOnMainThread(() => Messages.Add(reply));
+                var req = new Services.AI.Models.AiRequest { Prompt = text };
+                var aiResp = await _aiService.GetResponseAsync(req);
+
+                if (aiResp?.ToolCall != null && _toolRunner != null)
+                {
+                    // execute requested tool and append its output
+                    var toolReq = new Services.Tools.ToolCallRequest { Tool = aiResp.ToolCall.Tool, Input = aiResp.ToolCall.Input };
+                    var toolRes = await _toolRunner.ExecuteAsync(toolReq);
+
+                    var replyText = aiResp.Text ?? string.Empty;
+                    if (toolRes != null)
+                    {
+                        replyText += "\n\n[Tool Output] " + toolRes.Output;
+                    }
+
+                    var reply = new ChatBubble { Text = replyText, IsMine = false, SentAt = DateTime.Now };
+                    MainThread.BeginInvokeOnMainThread(() => Messages.Add(reply));
+                }
+                else
+                {
+                    var reply = new ChatBubble { Text = aiResp?.Text ?? "(leere Antwort)", IsMine = false, SentAt = DateTime.Now };
+                    MainThread.BeginInvokeOnMainThread(() => Messages.Add(reply));
+                }
             }
             finally
             {
