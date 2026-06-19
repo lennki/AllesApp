@@ -25,4 +25,31 @@ public partial class AIChat : ContentPage
 			}
 		};
 	}
+
+	private bool _suppressTextChanged;
+
+	private void MessageEntry_TextChanged(object sender, TextChangedEventArgs e)
+	{
+		if (_suppressTextChanged) return;
+
+		// If the user pressed Enter, the Editor will contain a trailing newline. Send the message.
+		var newText = e.NewTextValue ?? string.Empty;
+		if (newText.EndsWith("\n") || newText.EndsWith("\r\n"))
+		{
+			var trimmed = newText.TrimEnd('\r', '\n');
+
+			if (BindingContext is ViewModels.AIChatViewModel vm)
+			{
+				vm.MessageText = trimmed;
+				if (vm.SendCommand?.CanExecute(null) ?? false)
+				{
+					_suppressTextChanged = true;
+					// clear editor text immediately to avoid showing newline
+					MessageEntry.Text = string.Empty;
+					vm.SendCommand.Execute(null);
+					_suppressTextChanged = false;
+				}
+			}
+		}
+	}
 }

@@ -6,6 +6,8 @@ using System.Threading.Tasks;
 using System.Windows.Input;
 using Microsoft.Maui.Controls;
 using Microsoft.Maui.ApplicationModel;
+using System.Text.Json;
+using System.Text;
 using AllesApp.Models;
 
 namespace AllesApp.ViewModels
@@ -93,7 +95,7 @@ namespace AllesApp.ViewModels
                     var toolReq = new Services.Tools.ToolCallRequest { Tool = aiResp.ToolCall.Tool, Input = aiResp.ToolCall.Input };
                     var toolRes = await _toolRunner.ExecuteAsync(toolReq);
 
-                    var replyText = aiResp.Text ?? string.Empty;
+                    var replyText = ExtractReplyText(aiResp.Text);
                     if (toolRes != null)
                     {
                         replyText += "\n\n[Tool Output] " + toolRes.Output;
@@ -104,13 +106,76 @@ namespace AllesApp.ViewModels
                 }
                 else
                 {
-                    var reply = new ChatBubble { Text = aiResp?.Text ?? "(leere Antwort)", IsMine = false, SentAt = DateTime.Now };
+                    var reply = new ChatBubble { Text = ExtractReplyText(aiResp?.Text) ?? "(leere Antwort)", IsMine = false, SentAt = DateTime.Now };
                     MainThread.BeginInvokeOnMainThread(() => Messages.Add(reply));
                 }
             }
             finally
             {
                 IsBusy = false;
+            }
+        }
+
+        private string ExtractReplyText(string raw)
+        {
+            if (string.IsNullOrWhiteSpace(raw)) return string.Empty;
+
+            // If it looks like JSON try to extract textual parts
+            var s = raw.Trim();
+            if (s.StartsWith("{") || s.StartsWith("["))
+            {
+                try
+                {
+                    using var doc = JsonDocument.Parse(s);
+                    var sb = new StringBuilder();
+                    CollectText(doc.RootElement, sb, 0);
+                    var result = sb.ToString().Trim();
+                    if (!string.IsNullOrEmpty(result)) return result;
+                }
+                catch { }
+            }
+
+            // fallback: return raw as-is (trimmed)
+            return raw.Trim();
+        }
+
+        private void CollectText(JsonElement el, StringBuilder sb, int depth)
+        {
+            if (depth > 10) return; // avoid too deep recursion
+
+            switch (el.ValueKind)
+            {
+                case JsonValueKind.Object:
+                    foreach (var prop in el.EnumerateObject())
+                    {
+                        var name = prop.Name?.ToLowerInvariant() ?? string.Empty;
+                        if (name == "text" || name == "output" || name == "content" || name == "message")
+                        {
+                            if (prop.Value.ValueKind == JsonValueKind.String)
+                            {
+                                if (sb.Length > 0) sb.Append(" ");
+                                sb.Append(prop.Value.GetString());
+                            }
+                            else
+                            {
+                                CollectText(prop.Value, sb, depth + 1);
+                            }
+                        }
+                        else
+                        {
+                            CollectText(prop.Value, sb, depth + 1);
+                        }
+                    }
+                    break;
+                case JsonValueKind.Array:
+                    foreach (var it in el.EnumerateArray()) CollectText(it, sb, depth + 1);
+                    break;
+                case JsonValueKind.String:
+                    if (sb.Length > 0) sb.Append(" ");
+                    sb.Append(el.GetString());
+                    break;
+                default:
+                    break;
             }
         }
 
