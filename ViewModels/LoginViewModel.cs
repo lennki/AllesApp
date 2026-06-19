@@ -45,7 +45,7 @@ namespace AllesApp.ViewModels
                 {
                     // Nach erfolgreichem Login direkt zur ToDo-Liste navigieren (MVVM-Flow)
                     // Habe ich zum testen hinzugefügt kann aber wieder rückgängig gemacht werden sodass es zu einer anderen Seite navigiert, z.B. Standartseite
-                    await Shell.Current.GoToAsync("//ToDoListe");
+                    await Shell.Current.GoToAsync("//MainPage");
                 }
                 else
                 {

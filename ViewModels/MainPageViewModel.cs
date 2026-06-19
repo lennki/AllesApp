@@ -16,5 +16,11 @@ namespace AllesApp.ViewModels
         {
             await Shell.Current.GoToAsync("//ToDoListe");
         }
+
+        [RelayCommand]
+        private async Task OpenCalendarAsync()
+        {
+            await Shell.Current.GoToAsync("//Kalender");
+        }
     }
 }

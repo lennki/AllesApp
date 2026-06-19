@@ -23,8 +23,9 @@ namespace AllesApp.Services.Supabase
         public async Task<IEnumerable<T>> GetAllAsync()
         {
             var resp = await _client.Http.GetAsync($"/rest/v1/{_table}?select=*");
-            resp.EnsureSuccessStatusCode();
             var json = await resp.Content.ReadAsStringAsync();
+            System.Diagnostics.Debug.WriteLine($"Supabase GET {_table}: {resp.StatusCode} - {json}");
+            resp.EnsureSuccessStatusCode();
             return JsonSerializer.Deserialize<IEnumerable<T>>(json, new JsonSerializerOptions { PropertyNameCaseInsensitive = true });
         }
 

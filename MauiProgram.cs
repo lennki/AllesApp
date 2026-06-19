@@ -29,32 +29,17 @@ public static class MauiProgram
         builder.Services.AddTransient<Karte>();
         builder.Services.AddSingleton<AppShellViewModel>();
 
-<<<<<<< HEAD
         // MainPageViewModel für MVVM-Button registrieren
         builder.Services.AddTransient<AllesApp.ViewModels.MainPageViewModel>();
 
-        // Register ProfilViewModel so DI can inject SupabaseUserProfileService when available
-        builder.Services.AddTransient<AllesApp.ViewModels.ProfilViewModel>(sp =>
-        {
-            var svc = sp.GetService<Services.Supabase.SupabaseUserProfileService>();
-            var auth = sp.GetService<Services.Supabase.SupabaseAuthService>();
-            return new AllesApp.ViewModels.ProfilViewModel(svc, auth);
-        });
-
-        // Supabase settings from environment variables (or set them in platform-specific code)
-        var supabaseUrl = Environment.GetEnvironmentVariable("SUPABASE_URL");
-		var supabaseKey = Environment.GetEnvironmentVariable("SUPABASE_KEY");
-=======
-        // CalendarService: optional das Supabase-Repository injizieren (wenn konfiguriert)
+        // Kalender / CalendarService + ViewModel/View registrieren
         builder.Services.AddSingleton(sp => new AllesApp.Services.Calendar.CalendarService(
             sp.GetService<Services.Supabase.SupabaseRepository<AllesApp.Models.EventItem>>()
         ));
-
         builder.Services.AddTransient<AllesApp.ViewModels.KalenderViewModel>();
         builder.Services.AddTransient<AllesApp.Views.Kalender>();
->>>>>>> origin/main
 
-        // Register ProfilViewModel so DI can inject SupabaseUserProfileService when available
+        // ProfilViewModel (abhängig von Supabase-Diensten, falls vorhanden)
         builder.Services.AddTransient<AllesApp.ViewModels.ProfilViewModel>(sp =>
         {
             var svc = sp.GetService<Services.Supabase.SupabaseUserProfileService>();
@@ -66,25 +51,6 @@ public static class MauiProgram
         var supabaseUrl = Environment.GetEnvironmentVariable("SUPABASE_URL");
         var supabaseKey = Environment.GetEnvironmentVariable("SUPABASE_KEY");
 
-<<<<<<< HEAD
-            // Register repositories for common types
-            builder.Services.AddSingleton(sp => new Services.Supabase.SupabaseRepository<AllesApp.Models.TaskItem>(supaClient, "todos"));
-            builder.Services.AddSingleton(sp => new Services.Supabase.SupabaseRepository<AllesApp.Models.EventItem>(supaClient, "events"));
-            builder.Services.AddSingleton(sp => new Services.Supabase.SupabaseRepository<AllesApp.Models.ChatMessage>(supaClient, "chat_messages"));
-            builder.Services.AddSingleton(sp => new Services.Supabase.SupabaseRepository<AllesApp.Models.FileResource>(supaClient, "files"));
-
-            // TaskList-Repository: auf deine Tabelle "todo_lists" zeigen
-            builder.Services.AddSingleton(sp => new Services.Supabase.SupabaseRepository<AllesApp.Models.TaskList>(supaClient, "todo_lists"));
-
-            // ToDoListe ViewModel (uses Task repository, list repository and auth)
-            builder.Services.AddTransient<AllesApp.ViewModels.ToDoListeViewModel>(sp =>
-            {
-                var repo = sp.GetService<Services.Supabase.SupabaseRepository<AllesApp.Models.TaskItem>>();
-                var listRepo = sp.GetService<Services.Supabase.SupabaseRepository<AllesApp.Models.TaskList>>();
-                var auth = sp.GetService<Services.Supabase.SupabaseAuthService>();
-                return new AllesApp.ViewModels.ToDoListeViewModel(repo, listRepo, auth);
-            });
-=======
         if (!string.IsNullOrEmpty(supabaseUrl) && !string.IsNullOrEmpty(supabaseKey))
         {
             var supaSettings = new Services.Supabase.SupabaseSettings { Url = supabaseUrl, ApiKey = supabaseKey };
@@ -96,15 +62,29 @@ public static class MauiProgram
             builder.Services.AddSingleton<Services.Supabase.SupabaseAuthService>();
 
             // Register repositories for common types
-            builder.Services.AddSingleton(sp => new Services.Supabase.SupabaseRepository<AllesApp.Models.TaskItem>(supaClient, "tasks"));
-            // Wichtig: Tabelle heißt jetzt `calendar_events`
+            builder.Services.AddSingleton(sp => new Services.Supabase.SupabaseRepository<AllesApp.Models.TaskItem>(supaClient, "todos"));
             builder.Services.AddSingleton(sp => new Services.Supabase.SupabaseRepository<AllesApp.Models.EventItem>(supaClient, "calendar_events"));
             builder.Services.AddSingleton(sp => new Services.Supabase.SupabaseRepository<AllesApp.Models.ChatMessage>(supaClient, "chat_messages"));
             builder.Services.AddSingleton(sp => new Services.Supabase.SupabaseRepository<AllesApp.Models.FileResource>(supaClient, "files"));
+            builder.Services.AddSingleton(sp => new Services.Supabase.SupabaseRepository<AllesApp.Models.TaskList>(supaClient, "todo_lists"));
 
             // User profile service (user_profiles uses user_id as primary key)
             builder.Services.AddSingleton<Services.Supabase.SupabaseUserProfileService>(sp => new Services.Supabase.SupabaseUserProfileService(supaClient));
->>>>>>> origin/main
+
+            // ToDoListe ViewModel (uses Task repository, list repository and auth)
+            builder.Services.AddTransient<AllesApp.Views.ToDoListe>();
+            builder.Services.AddTransient<AllesApp.ViewModels.ToDoListeViewModel>(sp =>
+            {
+                var repo = sp.GetService<Services.Supabase.SupabaseRepository<AllesApp.Models.TaskItem>>();
+                var listRepo = sp.GetService<Services.Supabase.SupabaseRepository<AllesApp.Models.TaskList>>();
+                var auth = sp.GetService<Services.Supabase.SupabaseAuthService>();
+
+                if (repo != null && listRepo != null && auth != null)
+                    return new AllesApp.ViewModels.ToDoListeViewModel(repo, listRepo, auth);
+
+                // Fallback: parameterloser Konstruktor liefert leere/no-op VM
+                return new AllesApp.ViewModels.ToDoListeViewModel();
+            });
         }
 
 #if DEBUG

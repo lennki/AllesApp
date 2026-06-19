@@ -39,6 +39,11 @@
                 Command="{Binding OpenToDoCommand}"
                 HorizontalOptions="Fill" />
 
+            <Button
+                Text="Kalender"
+                Command="{Binding OpenCalendarCommand}"
+                HorizontalOptions="Fill" />
+
         </VerticalStackLayout>
     </ScrollView>
 
