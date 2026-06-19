@@ -220,8 +220,21 @@ namespace AllesApp.Services.Supabase
 
         private object? CreateChannel(object realtimeClient, string topic)
         {
-            var methodNames = new[] { "Channel", "GetChannel", "CreateChannel" };
-            return InvokeFirstMethod(realtimeClient, methodNames, topic);
+            var method = realtimeClient.GetType().GetMethod("Channel", new[] { typeof(string) });
+            if (method == null)
+                throw new InvalidOperationException("Methode Channel(string) wurde nicht gefunden.");
+
+            try
+            {
+                var result = method.Invoke(realtimeClient, new object?[] { topic });
+                Debug.WriteLine($"Channel-Ergebnis: {result?.GetType().FullName ?? "null"}");
+                return result;
+            }
+            catch (Exception ex)
+            {
+                Debug.WriteLine($"Channel(string) fehlgeschlagen: {ex}");
+                throw;
+            }
         }
 
         private void AttachInsertHandler(object channel, string schema, string table)
@@ -230,12 +243,11 @@ namespace AllesApp.Services.Supabase
                 .GetMethods(BindingFlags.Public | BindingFlags.Instance)
                 .Where(m =>
                     m.Name.Contains("Insert", StringComparison.OrdinalIgnoreCase) ||
-                    m.Name.Contains("Postgres", StringComparison.OrdinalIgnoreCase) ||
-                    m.Name.Contains("Change", StringComparison.OrdinalIgnoreCase))
+                    m.Name.Contains("Postgres", StringComparison.OrdinalIgnoreCase))
                 .ToList();
 
             if (methods.Count == 0)
-                throw new InvalidOperationException("Keine passende Insert-/Change-Methode auf dem Realtime-Channel gefunden.");
+                throw new InvalidOperationException("Keine passende Insert-/Postgres-Methode auf dem Realtime-Channel gefunden.");
 
             foreach (var method in methods)
             {
