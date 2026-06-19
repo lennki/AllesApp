@@ -53,7 +53,6 @@ namespace AllesApp.Services.Supabase
             _friendUserId = friendUserId;
 
             await InitializeAsync();
-
             await UnsubscribeAsync();
 
             _realtimeClient = GetPropertyValue(_client!, new[] { "Realtime", "RealtimeClient" });
@@ -64,29 +63,40 @@ namespace AllesApp.Services.Supabase
             if (_channel == null)
                 throw new InvalidOperationException("Realtime-Channel konnte nicht erstellt werden.");
 
-            AttachInsertHandler(_channel, ChatSchema, ChatTable);
+            AttachPostgresChangeHandler(_channel, ChatSchema, ChatTable);
 
-            await InvokeIfExistsAsync(_channel, "Subscribe", "Connect", "SubscribeAsync");
+            await InvokeIfExistsAsync(_realtimeClient, "ConnectAsync", "Connect");
+            await InvokeIfExistsAsync(_channel, "Subscribe", "SubscribeAsync");
+
             Debug.WriteLine("Realtime-Chat-Subscription aktiv.");
         }
 
         public async Task UnsubscribeAsync()
         {
-            if (_channel == null)
-                return;
-
             try
             {
-                await InvokeIfExistsAsync(_channel, "Unsubscribe", "UnsubscribeAsync", "Disconnect", "DisposeAsync");
+                if (_channel != null)
+                {
+                    await InvokeIfExistsAsync(_channel, "Unsubscribe", "UnsubscribeAsync", "Disconnect", "DisposeAsync");
+                }
             }
             catch
             {
-                // ignore
             }
-            finally
+
+            try
             {
-                _channel = null;
+                if (_realtimeClient != null)
+                {
+                    await InvokeIfExistsAsync(_realtimeClient, "Disconnect", "DisconnectAsync");
+                }
             }
+            catch
+            {
+            }
+
+            _channel = null;
+            _realtimeClient = null;
         }
 
         public async ValueTask DisposeAsync()
@@ -99,7 +109,6 @@ namespace AllesApp.Services.Supabase
             var clientType = typeof(global::Supabase.Client);
             var optionsType = Type.GetType("Supabase.SupabaseOptions, Supabase", throwOnError: false);
 
-            // 1) Versuch: ctor(string url, string apiKey)
             try
             {
                 return Activator.CreateInstance(clientType, _settings.Url, _settings.ApiKey);
@@ -108,7 +117,6 @@ namespace AllesApp.Services.Supabase
             {
             }
 
-            // 2) Versuch: ctor(string url, string apiKey, options)
             try
             {
                 object? options = null;
@@ -146,7 +154,6 @@ namespace AllesApp.Services.Supabase
             var accessToken = session.Value.AccessToken;
             var refreshToken = session.Value.RefreshToken;
 
-            // verschiedene API-Namen probeweise
             var methodNames = new[]
             {
                 "SetSession",
@@ -178,7 +185,6 @@ namespace AllesApp.Services.Supabase
                     }
                     catch
                     {
-                        // nächste Methode probieren
                     }
                 }
             }
@@ -210,14 +216,6 @@ namespace AllesApp.Services.Supabase
             return null;
         }
 
-        private object? GetRealtimeClient()
-        {
-            if (_client == null)
-                return null;
-
-            return GetPropertyValue(_client, new[] { "Realtime", "RealtimeClient" });
-        }
-
         private object? CreateChannel(object realtimeClient, string topic)
         {
             var method = realtimeClient.GetType().GetMethod("Channel", new[] { typeof(string) });
@@ -237,44 +235,37 @@ namespace AllesApp.Services.Supabase
             }
         }
 
-        private void AttachInsertHandler(object channel, string schema, string table)
+        private void AttachPostgresChangeHandler(object channel, string schema, string table)
         {
-            var methods = channel.GetType()
+            var method = channel.GetType()
                 .GetMethods(BindingFlags.Public | BindingFlags.Instance)
-                .Where(m =>
-                    m.Name.Contains("Insert", StringComparison.OrdinalIgnoreCase) ||
-                    m.Name.Contains("Postgres", StringComparison.OrdinalIgnoreCase))
-                .ToList();
+                .FirstOrDefault(m =>
+                    string.Equals(m.Name, "AddPostgresChangeHandler", StringComparison.OrdinalIgnoreCase) &&
+                    m.GetParameters().Length == 2);
 
-            if (methods.Count == 0)
-                throw new InvalidOperationException("Keine passende Insert-/Postgres-Methode auf dem Realtime-Channel gefunden.");
+            if (method == null)
+                throw new InvalidOperationException("AddPostgresChangeHandler(ListenType, PostgresChangesHandler) wurde nicht gefunden.");
 
-            foreach (var method in methods)
-            {
-                try
-                {
-                    var callbackParam = method.GetParameters()
-                        .FirstOrDefault(p => typeof(Delegate).IsAssignableFrom(p.ParameterType) || p.ParameterType.IsSubclassOf(typeof(MulticastDelegate)));
+            var parameters = method.GetParameters();
+            var listenTypeArg = BuildListenTypeArgument(parameters[0].ParameterType);
+            var callback = CreateCallbackDelegate(parameters[1].ParameterType);
 
-                    if (callbackParam == null)
-                        continue;
+            method.Invoke(channel, new object?[] { listenTypeArg, callback });
+            Debug.WriteLine($"Realtime-Handler gesetzt über Methode: {method.Name}");
+        }
 
-                    var callback = CreateCallbackDelegate(callbackParam.ParameterType);
-                    var args = BuildInvocationArguments(method, callback, schema, table);
-                    if (args == null)
-                        continue;
+        private static object BuildListenTypeArgument(Type enumType)
+        {
+            if (!enumType.IsEnum)
+                return GetDefault(enumType)!;
 
-                    method.Invoke(channel, args);
-                    Debug.WriteLine($"Realtime-Handler gesetzt über Methode: {method.Name}");
-                    return;
-                }
-                catch
-                {
-                    // nächste Methode probieren
-                }
-            }
+            var insertName = Enum.GetNames(enumType)
+                .FirstOrDefault(n => string.Equals(n, "Insert", StringComparison.OrdinalIgnoreCase));
 
-            throw new InvalidOperationException("Keine passende Realtime-Insert-Methode konnte gebunden werden.");
+            if (insertName != null)
+                return Enum.Parse(enumType, insertName, ignoreCase: true);
+
+            return Enum.GetValues(enumType).Cast<object>().First();
         }
 
         private Delegate CreateCallbackDelegate(Type delegateType)
@@ -299,12 +290,23 @@ namespace AllesApp.Services.Supabase
                 payloadExpression = Expression.Convert(payloadParam, typeof(object));
             }
 
+            var handleMethod = typeof(SupabaseRealtimeChatService).GetMethod(nameof(HandleRealtimePayload), BindingFlags.Instance | BindingFlags.NonPublic)!;
+
             Expression body = Expression.Call(
                 Expression.Constant(this),
-                typeof(SupabaseRealtimeChatService).GetMethod(nameof(HandleRealtimePayload), BindingFlags.Instance | BindingFlags.NonPublic)!,
+                handleMethod,
                 payloadExpression);
 
-            if (invoke.ReturnType != typeof(void))
+            if (invoke.ReturnType == typeof(void))
+            {
+                return Expression.Lambda(delegateType, body, parameters).Compile();
+            }
+
+            if (typeof(Task).IsAssignableFrom(invoke.ReturnType))
+            {
+                body = Expression.Block(body, Expression.Constant(Task.CompletedTask, typeof(Task)));
+            }
+            else
             {
                 body = Expression.Block(body, Expression.Default(invoke.ReturnType));
             }
@@ -314,11 +316,18 @@ namespace AllesApp.Services.Supabase
 
         private void HandleRealtimePayload(object? payload)
         {
+            Debug.WriteLine($"Realtime payload erhalten: {payload?.GetType().FullName ?? "null"}");
+
             try
             {
                 var message = TryExtractChatMessage(payload);
                 if (message == null)
+                {
+                    Debug.WriteLine("Realtime payload konnte nicht in ChatMessage umgewandelt werden.");
                     return;
+                }
+
+                Debug.WriteLine($"Realtime message: {message.Id} {message.SenderId} -> {message.RecipientUserId}: {message.Text}");
 
                 if (!IsCurrentConversation(message))
                     return;
@@ -349,26 +358,104 @@ namespace AllesApp.Services.Supabase
             if (payload is ChatMessage direct)
                 return direct;
 
-            var candidate = GetPropertyValue(payload, new[] { "NewRecord", "Record", "New", "Data", "Payload" });
-            if (candidate != null && !ReferenceEquals(candidate, payload))
+            var nested = GetPropertyValue(payload, new[] { "NewRecord", "Record", "New", "Data", "Payload", "Row", "Value" });
+            if (nested != null && !ReferenceEquals(nested, payload))
             {
-                var nested = TryExtractChatMessage(candidate);
-                if (nested != null)
-                    return nested;
+                var extracted = TryExtractChatMessage(nested);
+                if (extracted != null)
+                    return extracted;
+            }
+
+            var id = TryGetGuid(payload, "id", "Id");
+            var senderId = TryGetGuid(payload, "sender_id", "senderId", "SenderId");
+            var recipientId = TryGetGuid(payload, "recipient_user_id", "recipientUserId", "RecipientUserId");
+            var text = TryGetString(payload, "text", "Text");
+            var sentAt = TryGetDateTime(payload, "sent_at", "sentAt", "SentAt") ?? DateTime.UtcNow;
+
+            if (senderId != Guid.Empty && recipientId != Guid.Empty && !string.IsNullOrWhiteSpace(text))
+            {
+                return new ChatMessage
+                {
+                    Id = id == Guid.Empty ? Guid.NewGuid() : id,
+                    SenderId = senderId,
+                    RecipientUserId = recipientId,
+                    Text = text!,
+                    SentAt = sentAt
+                };
             }
 
             try
             {
                 var json = JsonSerializer.Serialize(payload);
-                return JsonSerializer.Deserialize<ChatMessage>(json, new JsonSerializerOptions
+                var message = JsonSerializer.Deserialize<ChatMessage>(json, new JsonSerializerOptions
                 {
                     PropertyNameCaseInsensitive = true
                 });
+
+                if (message != null &&
+                    message.SenderId != Guid.Empty &&
+                    message.RecipientUserId != Guid.Empty &&
+                    !string.IsNullOrWhiteSpace(message.Text))
+                {
+                    return message;
+                }
             }
             catch
             {
-                return null;
             }
+
+            return null;
+        }
+
+        private static Guid TryGetGuid(object obj, params string[] names)
+        {
+            var value = GetPropertyValue(obj, names);
+
+            if (value is Guid g)
+                return g;
+
+            if (value is string s && Guid.TryParse(s, out var parsed))
+                return parsed;
+
+            if (value is JsonElement el)
+            {
+                if (el.ValueKind == JsonValueKind.String && Guid.TryParse(el.GetString(), out var elGuid))
+                    return elGuid;
+            }
+
+            return Guid.Empty;
+        }
+
+        private static string? TryGetString(object obj, params string[] names)
+        {
+            var value = GetPropertyValue(obj, names);
+
+            if (value is string s)
+                return s;
+
+            if (value is JsonElement el && el.ValueKind == JsonValueKind.String)
+                return el.GetString();
+
+            return value?.ToString();
+        }
+
+        private static DateTime? TryGetDateTime(object obj, params string[] names)
+        {
+            var value = GetPropertyValue(obj, names);
+
+            if (value is DateTime dt)
+                return dt;
+
+            if (value is string s && DateTime.TryParse(s, out var parsed))
+                return parsed;
+
+            if (value is JsonElement el && el.ValueKind == JsonValueKind.String)
+            {
+                if (DateTime.TryParse(el.GetString(), out var parsed2))
+                    return parsed2;
+            }
+
+            return null;
         }
 
         private static object? GetPropertyValue(object obj, IEnumerable<string> propertyNames)
@@ -387,85 +474,6 @@ namespace AllesApp.Services.Supabase
             }
 
             return null;
-        }
-
-        private object?[]? BuildInvocationArguments(MethodInfo method, Delegate callback, string schema, string table)
-        {
-            var parameters = method.GetParameters();
-            var args = new object?[parameters.Length];
-
-            for (var i = 0; i < parameters.Length; i++)
-            {
-                var p = parameters[i];
-                var name = p.Name?.ToLowerInvariant() ?? string.Empty;
-
-                if (typeof(Delegate).IsAssignableFrom(p.ParameterType) || p.ParameterType.IsSubclassOf(typeof(MulticastDelegate)))
-                {
-                    args[i] = callback;
-                    continue;
-                }
-
-                if (p.ParameterType == typeof(string))
-                {
-                    if (name.Contains("schema"))
-                        args[i] = schema;
-                    else if (name.Contains("table"))
-                        args[i] = table;
-                    else if (name.Contains("topic") || name.Contains("channel") || name.Contains("name"))
-                        args[i] = ChatTopic;
-                    else
-                        args[i] = i == 0 ? ChatTopic : table;
-
-                    continue;
-                }
-
-                if (p.ParameterType.IsEnum)
-                {
-                    // für Methoden, die evtl. ein Event/Operation-Enum erwarten
-                    var enumValue = Enum.GetValues(p.ParameterType).Cast<object?>().FirstOrDefault();
-                    if (enumValue != null)
-                    {
-                        args[i] = enumValue;
-                        continue;
-                    }
-                }
-
-                if (!p.ParameterType.IsValueType)
-                {
-                    var instance = Activator.CreateInstance(p.ParameterType);
-                    if (instance != null)
-                    {
-                        TrySetKnownProperties(instance, schema, table);
-                        args[i] = instance;
-                        continue;
-                    }
-                }
-
-                args[i] = p.HasDefaultValue ? p.DefaultValue : GetDefault(p.ParameterType);
-            }
-
-            return args;
-        }
-
-        private static void TrySetKnownProperties(object instance, string schema, string table)
-        {
-            var type = instance.GetType();
-
-            foreach (var propName in new[] { "Schema", "SchemaName" })
-            {
-                var prop = type.GetProperty(propName, BindingFlags.Public | BindingFlags.Instance | BindingFlags.IgnoreCase);
-                if (prop != null && prop.CanWrite && prop.PropertyType == typeof(string))
-                    prop.SetValue(instance, schema);
-            }
-
-            foreach (var propName in new[] { "Table", "TableName", "Relation", "Channel", "Topic" })
-            {
-                var prop = type.GetProperty(propName, BindingFlags.Public | BindingFlags.Instance | BindingFlags.IgnoreCase);
-                if (prop != null && prop.CanWrite && prop.PropertyType == typeof(string))
-                {
-                    prop.SetValue(instance, table);
-                }
-            }
         }
 
         private static object? InvokeFirstMethod(object target, IEnumerable<string> methodNames, params object?[] args)
@@ -488,7 +496,6 @@ namespace AllesApp.Services.Supabase
                 }
                 catch
                 {
-                    // nächste Methode probieren
                 }
             }
 
@@ -518,7 +525,6 @@ namespace AllesApp.Services.Supabase
                 }
                 catch
                 {
-                    // nächste Methode probieren
                 }
             }
         }
