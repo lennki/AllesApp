@@ -33,8 +33,8 @@ public static class MauiProgram
 		builder.Services.AddTransient<KarteViewModel>();
 		builder.Services.AddTransient<Karte>();
 		builder.Services.AddSingleton<AppShellViewModel>();
-		builder.Services.AddSingleton<Profil>();
-		builder.Services.AddSingleton<ProfilViewModel>();
+		builder.Services.AddTransient<Profil>();
+		builder.Services.AddTransient<ProfilViewModel>();
 
         // Register ProfilViewModel so DI can inject SupabaseUserProfileService when available
   //      builder.Services.AddTransient<ProfilViewModel>(sp =>

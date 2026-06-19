@@ -223,11 +223,25 @@ namespace AllesApp.ViewModels
 
             FreundAusgewaehltCommand = new Command<UserProfile>(async (freund) =>
             {
-                if (freund != null)
-                {
-                    var profilePage = IPlatformApplication.Current.Services.GetRequiredService<Views.Profil>();
-                    await Application.Current.MainPage.Navigation.PushAsync(profilePage);
-                }
+                if (freund == null)
+                    return;
+
+                var vm = IPlatformApplication.Current.Services.GetRequiredService<ProfilViewModel>();
+
+                vm.IsOwnProfile = false;
+                vm.UserId = freund.UserId.ToString();
+
+                await vm.LoadAsync();
+
+                var page = new Views.Profil(vm);
+
+                await Application.Current.MainPage.Navigation.PushAsync(page);
+
+                //if (freund != null)
+                //{
+                //    var profilePage = IPlatformApplication.Current.Services.GetRequiredService<Views.Profil>();
+                //    await Application.Current.MainPage.Navigation.PushAsync(profilePage);
+                //}
             });
 
             FreundeHinzufuegenCommand =
@@ -308,7 +322,7 @@ namespace AllesApp.ViewModels
             // If we have an auth service, try to load our own profile
             if (_authService != null)
             {
-                System.Threading.Tasks.Task.Run(async () => 
+                Task.Run(async () => 
                 {
                     try
                     {
@@ -455,7 +469,7 @@ namespace AllesApp.ViewModels
                 });
             }
             // This overrides any local static ID for the signed-in user.
-            if (_authService != null)
+            if (_authService != null && IsOwnProfile)
             {
                 try
                 {
