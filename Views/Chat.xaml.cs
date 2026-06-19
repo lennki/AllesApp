@@ -6,4 +6,10 @@ public partial class Chat : ContentPage
 	{
 		InitializeComponent();
 	}
+
+	public Chat(ViewModels.ChatViewModel viewModel)
+	{
+		InitializeComponent();
+		BindingContext = viewModel;
+	}
 }

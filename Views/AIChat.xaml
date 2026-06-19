@@ -1,12 +1,129 @@
 <?xml version="1.0" encoding="utf-8" ?>
-<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
-             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
-             x:Class="AllesApp.Views.AIChat"
-             Title="AIChat">
-    <VerticalStackLayout>
-        <Label 
-            Text="AIChat - lennard müffelt"
-            VerticalOptions="Center" 
-            HorizontalOptions="Center" />
-    </VerticalStackLayout>
+<ContentPage
+    x:Class="AllesApp.Views.AIChat"
+    xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+    Title="AI Chat"
+    BackgroundColor="{AppThemeBinding Light={StaticResource White},
+                                      Dark={StaticResource Gray950}}">
+
+    <Grid Padding="12" RowDefinitions="Auto,*,Auto">
+        <Label
+            Grid.Row="0"
+            FontAttributes="Bold"
+            FontSize="20"
+            HorizontalOptions="Center"
+            Text="AI Chat" />
+
+        <CollectionView
+            x:Name="MessagesList"
+            Grid.Row="1"
+            Margin="0,8"
+            BackgroundColor="Transparent"
+            ItemsSource="{Binding Messages}"
+            SelectionMode="None">
+            <CollectionView.ItemsLayout>
+                <LinearItemsLayout ItemSpacing="16" Orientation="Vertical" />
+            </CollectionView.ItemsLayout>
+            <CollectionView.ItemTemplate>
+                <DataTemplate>
+                    <Grid Margin="6,20">
+                        <!--  User message  -->
+                        <Frame
+                            Padding="10"
+                            BackgroundColor="{AppThemeBinding Light={StaticResource Primary},
+                                                              Dark={StaticResource PrimaryDark}}"
+                            CornerRadius="14"
+                            HasShadow="False"
+                            HorizontalOptions="End"
+                            IsVisible="{Binding IsMine}">
+                            <StackLayout>
+                                <Label
+                                    FontSize="14"
+                                    LineBreakMode="WordWrap"
+                                    Text="{Binding Text}"
+                                    TextColor="{StaticResource White}" />
+                                <Label
+                                    FontSize="10"
+                                    HorizontalOptions="End"
+                                    Text="{Binding SentAt, StringFormat='{0:HH:mm}'}"
+                                    TextColor="{StaticResource White}" />
+                            </StackLayout>
+                        </Frame>
+
+                        <!--  Received message  -->
+                        <Frame
+                            Padding="10"
+                            BackgroundColor="{AppThemeBinding Light={StaticResource Gray100},
+                                                              Dark={StaticResource Gray600}}"
+                            CornerRadius="14"
+                            HasShadow="False"
+                            HorizontalOptions="Start"
+                            IsVisible="{Binding IsMine, Converter={StaticResource InvertedBoolConverter}}">
+                            <StackLayout>
+                                <Label
+                                    FontSize="14"
+                                    LineBreakMode="WordWrap"
+                                    Text="{Binding Text}" />
+                                <Label
+                                    FontSize="10"
+                                    HorizontalOptions="End"
+                                    Text="{Binding SentAt, StringFormat='{0:HH:mm}'}"
+                                    TextColor="{AppThemeBinding Light={StaticResource Gray500},
+                                                                Dark={StaticResource Gray300}}" />
+                            </StackLayout>
+                        </Frame>
+                    </Grid>
+                </DataTemplate>
+            </CollectionView.ItemTemplate>
+        </CollectionView>
+
+        <AbsoluteLayout
+            Grid.Row="2"
+            Padding="0,8,0,0"
+            HeightRequest="68">
+            <!--  Input frame fills width; right padding leaves space for floating send button  -->
+            <Frame
+                Padding="6,6,70,6"
+                AbsoluteLayout.LayoutBounds="0,0,1,1"
+                AbsoluteLayout.LayoutFlags="All"
+                BackgroundColor="{AppThemeBinding Light={StaticResource Gray100},
+                                                  Dark={StaticResource Gray600}}"
+                CornerRadius="24"
+                HasShadow="False"
+                VerticalOptions="Center">
+                <!--  Use Editor for multiline input and automatic wrapping  -->
+                <Editor
+                    x:Name="MessageEntry"
+                    AutoSize="TextChanges"
+                    BackgroundColor="Transparent"
+                    HorizontalOptions="FillAndExpand"
+                    MinimumHeightRequest="40"
+                    Placeholder="Schreibe eine Nachricht..."
+                    PlaceholderColor="{AppThemeBinding Light={StaticResource Gray500},
+                                                       Dark={StaticResource Gray300}}"
+                    Text="{Binding MessageText}"
+                    TextColor="{AppThemeBinding Light={StaticResource Black},
+                                                Dark={StaticResource White}}" />
+            </Frame>
+
+            <!--  Floating send button bottom-right  -->
+            <Button
+                AbsoluteLayout.LayoutBounds="1,1,48,48"
+                AbsoluteLayout.LayoutFlags="PositionProportional"
+                BackgroundColor="{AppThemeBinding Light={StaticResource Primary},
+                                                  Dark={StaticResource PrimaryDark}}"
+                Command="{Binding SendCommand}"
+                CornerRadius="24"
+                FontSize="18"
+                HeightRequest="48"
+                Text="➤"
+                TextColor="{AppThemeBinding Light={StaticResource White},
+                                            Dark={StaticResource White}}"
+                TranslationX="-8"
+                TranslationY="-8"
+                WidthRequest="48" />
+        </AbsoluteLayout>
+    </Grid>
+
 </ContentPage>
