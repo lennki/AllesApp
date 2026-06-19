@@ -6,6 +6,7 @@ using System.Runtime.CompilerServices;
 using System.Windows.Input;
 using Microsoft.Maui.Controls;
 using AllesApp.Models;
+using AllesApp.Services;
 using AllesApp.Services.Supabase;
 
 namespace AllesApp.ViewModels
@@ -14,8 +15,8 @@ namespace AllesApp.ViewModels
     {
         private readonly SupabaseUserProfileService? _profileService;
         private readonly SupabaseAuthService? _authService;
-        private readonly SupabaseFriendRequestService? _friendRequestService;
-        private readonly SupabaseFriendService? _friendService;
+        private readonly IFriendRequestService? _friendRequestService;
+        private readonly IFriendService? _friendService;
 
         // local UI-backed fields (keep existing design bindings)
         private string _profilbild;
@@ -189,7 +190,7 @@ namespace AllesApp.ViewModels
             InitializeDefaults();
         }
 
-        public ProfilViewModel(SupabaseUserProfileService profileService, SupabaseAuthService authService, SupabaseFriendRequestService friendRequestService, SupabaseFriendService friendService)
+        public ProfilViewModel(SupabaseUserProfileService profileService, SupabaseAuthService authService, IFriendRequestService friendRequestService, IFriendService friendService)
         {
             _profileService = profileService;
             _authService = authService;
@@ -351,30 +352,30 @@ namespace AllesApp.ViewModels
             OnPropertyChanged(nameof(CanSave));
         }
 
-        private async System.Threading.Tasks.Task LoadAllUsersAsync()
-        {
-            if (_profileService == null)
-                return;
+        //private async System.Threading.Tasks.Task LoadAllUsersAsync()
+        //{
+        //    if (_profileService == null)
+        //        return;
 
-            try
-            {
-                var users = await _profileService.GetAllAsync();
+        //    try
+        //    {
+        //        var users = await _profileService.GetAllAsync();
 
-                MainThread.BeginInvokeOnMainThread(() =>
-                {
-                    AlleUser.Clear();
-                    foreach (var user in users)
-                    {
-                        AlleUser.Add(user);
-                    }
-                });
-            }
-            catch (Exception ex)
-            {
-                StatusMessage = "Fehler beim Laden der Benutzerliste: " + ex.Message;
-                StatusColor = "Red";
-            }
-        }
+        //        MainThread.BeginInvokeOnMainThread(() =>
+        //        {
+        //            AlleUser.Clear();
+        //            foreach (var user in users)
+        //            {
+        //                AlleUser.Add(user);
+        //            }
+        //        });
+        //    }
+        //    catch (Exception ex)
+        //    {
+        //        StatusMessage = "Fehler beim Laden der Benutzerliste: " + ex.Message;
+        //        StatusColor = "Red";
+        //    }
+        //}
         private async System.Threading.Tasks.Task SaveAsync()
         {
             if (_profileService == null)
@@ -439,7 +440,7 @@ namespace AllesApp.ViewModels
                 UserId = saved.UserId.ToString();
                 StatusMessage = "Profil gespeichert.";
                 StatusColor = "Green";
-                await LoadAllUsersAsync();
+                await LoadPotentialFriendsAsync();
             }
             catch (Exception ex)
             {
@@ -452,7 +453,7 @@ namespace AllesApp.ViewModels
             }
         }
 
-        private async System.Threading.Tasks.Task LoadAsync()
+        private async Task LoadAsync()
         {
             if (_profileService == null)
             {
@@ -463,24 +464,41 @@ namespace AllesApp.ViewModels
             // If we have an auth service, make sure we use the current user's ID to load if possible.
             if (_profileService != null)
             {
-                System.Threading.Tasks.Task.Run(async () =>
-                {
-                    await LoadAllUsersAsync();
-                });
+                //System.Threading.Tasks.Task.Run(async () =>
+                //{
+                //    await LoadAllUsersAsync();
+                //});
             }
             // This overrides any local static ID for the signed-in user.
-            if (_authService != null && IsOwnProfile)
+            if(_authService == null || _profileService == null)
             {
-                try
-                {
-                    var curId = await _authService.GetCurrentUserIdAsync();
-                    if (!string.IsNullOrWhiteSpace(curId) && Guid.TryParse(curId, out _))
-                    {
-                        UserId = curId;
-                    }
-                }
-                catch { /* ignored */ }
+                return;
             }
+
+            var curId = await _authService.GetCurrentUserIdAsync();
+
+            if(!Guid.TryParse(curId, out var parsedId))
+            {
+                return;
+            }
+
+            UserId = UserId.ToString();
+            IsOwnProfile = true;
+
+            await LoadAsync();
+
+            //if (_authService != null && IsOwnProfile)
+            //{
+            //    try
+            //    {
+            //        var curId = await _authService.GetCurrentUserIdAsync();
+            //        if (!string.IsNullOrWhiteSpace(curId)/* && Guid.TryParse(curId, out _)*/)
+            //        {
+            //            UserId = curId;
+            //        }
+            //    }
+            //    catch { /* ignored */ }
+            //}
 
             if (string.IsNullOrWhiteSpace(UserId) || !Guid.TryParse(UserId, out var id))
             {
@@ -518,9 +536,10 @@ namespace AllesApp.ViewModels
                 OnPropertyChanged(null);
                 UpdateCanSave();
 
-                await LoadAllUsersAsync();
+                //await LoadAllUsersAsync();
                 await LoadFriendRequestsAsync();
                 await LoadFriendsAsync();
+                await LoadPotentialFriendsAsync();
             }
             catch (Exception ex)
             {
@@ -591,6 +610,45 @@ namespace AllesApp.ViewModels
                 if (profile != null)
                     Freunde.Add(profile);
             }
+        }
+
+        private async Task LoadPotentialFriendsAsync()
+        {
+            if (_profileService == null || _authService == null)
+                return;
+
+            var myId = Guid.Parse(await _authService.GetCurrentUserIdAsync());
+
+            var allUsers = await _profileService.GetAllAsync();
+
+            var friends = await _friendService.GetFriendsAsync(myId);
+            var requests = await _friendRequestService.GetIncomingRequestsAsync(myId);
+
+            var friendIds = friends.Select(f => f.UserId);
+
+            var requestIds = requests
+                .Select(r => r.SenderId == myId ? r.ReceiverId : r.SenderId);
+
+            var exclude = new HashSet<Guid>();
+            exclude.Add(myId);
+
+            foreach (var id in friendIds)
+                exclude.Add(id);
+
+            foreach (var id in requestIds)
+                exclude.Add(id);
+
+            var filtered = allUsers
+                .Where(u => !exclude.Contains(u.UserId))
+                .ToList();
+
+            MainThread.BeginInvokeOnMainThread(() =>
+            {
+                AlleUser.Clear();
+
+                foreach (var u in filtered)
+                    AlleUser.Add(u);
+            });
         }
 
         public event PropertyChangedEventHandler PropertyChanged;

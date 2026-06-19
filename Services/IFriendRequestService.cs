@@ -15,5 +15,11 @@ namespace AllesApp.Services
         Task AcceptRequestAsync(Guid requestId);
 
         Task RejectRequestAsync(Guid requestId);
+
+        public Task<FriendRequest> UpdateAsync(Guid id, FriendRequest request);
+
+        public Task<FriendRequest> AddAsync(FriendRequest request);
+        public Task DeleteAsync(Guid id);
+        public Task<IEnumerable<FriendRequest>> GetAllAsync();
     }
 }
