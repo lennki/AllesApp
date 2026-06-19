@@ -34,6 +34,7 @@
             Margin="0,8"
             BackgroundColor="Transparent"
             ItemsSource="{Binding Messages}"
+            ItemsUpdatingScrollMode="KeepLastItemInView"
             SelectionMode="None">
             <CollectionView.ItemsLayout>
                 <LinearItemsLayout ItemSpacing="16" Orientation="Vertical" />

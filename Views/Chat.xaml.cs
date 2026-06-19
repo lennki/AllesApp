@@ -1,3 +1,5 @@
+using Microsoft.Extensions.DependencyInjection;
+
 namespace AllesApp.Views;
 
 public partial class Chat : ContentPage
@@ -12,5 +14,15 @@ public partial class Chat : ContentPage
     {
         InitializeComponent();
         BindingContext = viewModel;
+    }
+
+    protected override async void OnDisappearing()
+    {
+        if (BindingContext is ViewModels.ChatViewModel vm)
+        {
+            await vm.StopRealtimeAsync();
+        }
+
+        base.OnDisappearing();
     }
 }
