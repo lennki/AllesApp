@@ -1,6 +1,7 @@
 ﻿using System;
 using System.Collections.ObjectModel;
 using System.ComponentModel;
+using System.Linq;
 using System.Runtime.CompilerServices;
 using System.Threading.Tasks;
 using System.Windows.Input;
@@ -16,10 +17,12 @@ namespace AllesApp.ViewModels
     {
         private readonly ChatService _chatService;
         private readonly SupabaseAuthService? _authService;
+        private readonly SupabaseFriendService? _friendService;
 
-        public ObservableCollection<UIChatBubble> Messages { get; } = new ObservableCollection<UIChatBubble>();
+        public ObservableCollection<UIChatBubble> Messages { get; } = new();
+        public ObservableCollection<FriendChoice> AvailableFriends { get; } = new();
 
-        private string _messageText;
+        private string _messageText = string.Empty;
         public string MessageText
         {
             get => _messageText;
@@ -33,48 +36,138 @@ namespace AllesApp.ViewModels
             set { _isBusy = value; OnPropertyChanged(); UpdateCanSend(); }
         }
 
+        private Guid _myUserId = Guid.Empty;
+        private Guid _recipientUserId = Guid.Empty;
+
+        private FriendChoice? _selectedFriend;
+        public FriendChoice? SelectedFriend
+        {
+            get => _selectedFriend;
+            set
+            {
+                if (_selectedFriend == value) return;
+                _selectedFriend = value;
+                OnPropertyChanged();
+                OnPropertyChanged(nameof(SelectedFriendLabel));
+                _ = SelectFriendAsync(value?.UserId ?? Guid.Empty);
+            }
+        }
+
+        public string SelectedFriendLabel =>
+            SelectedFriend == null
+                ? "Kein Freund ausgewählt"
+                : $"Ausgewählt: {SelectedFriend.DisplayText}";
+
         public ICommand SendCommand { get; }
 
-        private Guid _myUserId = Guid.Empty;
-
-        public ChatViewModel(ChatService chatService, SupabaseAuthService? authService = null)
+        public ChatViewModel(
+            ChatService chatService,
+            SupabaseAuthService? authService = null,
+            SupabaseFriendService? friendService = null)
         {
             _chatService = chatService ?? throw new ArgumentNullException(nameof(chatService));
             _authService = authService;
+            _friendService = friendService;
 
             SendCommand = new Command(async () => await SendAsync(), () => CanSend);
-
-            // subscribe to incoming messages (in-app)
-            _chatService.MessageReceived += (s, m) =>
-            {
-                var bubble = MapToBubble(m);
-                MainThread.BeginInvokeOnMainThread(() => Messages.Add(bubble));
-            };
-
             _ = InitializeAsync();
         }
 
         private async Task InitializeAsync()
         {
-            // try determine own user id
             try
             {
                 if (_authService != null)
                 {
                     var idStr = await _authService.GetCurrentUserIdAsync();
-                    if (!string.IsNullOrEmpty(idStr) && Guid.TryParse(idStr, out var g)) _myUserId = g;
+                    if (!string.IsNullOrWhiteSpace(idStr) && Guid.TryParse(idStr, out var g))
+                        _myUserId = g;
                 }
             }
             catch { }
 
-            // load history
+            await LoadFriendsAsync();
+        }
+
+        private async Task LoadFriendsAsync()
+        {
+            if (_myUserId == Guid.Empty)
+                return;
+
             try
             {
-                var msgs = await _chatService.GetAllAsync();
-                foreach (var m in msgs)
+                if (_friendService != null)
                 {
-                    Messages.Add(MapToBubble(m));
+                    var friends = (await _friendService.GetFriendsAsync(_myUserId)).ToList();
+
+                    MainThread.BeginInvokeOnMainThread(() =>
+                    {
+                        AvailableFriends.Clear();
+
+                        foreach (var friend in friends)
+                        {
+                            var displayName = string.IsNullOrWhiteSpace(friend.DisplayName)
+                                ? friend.Username
+                                : friend.DisplayName;
+
+                            AvailableFriends.Add(new FriendChoice
+                            {
+                                UserId = friend.UserId,
+                                DisplayText = $"{displayName} ({friend.UserId})"
+                            });
+                        }
+
+                        if (SelectedFriend == null && AvailableFriends.Count > 0)
+                        {
+                            SelectedFriend = AvailableFriends[0];
+                        }
+
+                        OnPropertyChanged(nameof(SelectedFriendLabel));
+                    });
                 }
+            }
+            catch
+            {
+            }
+        }
+
+        public Task LoadConversationAsync(Guid recipientUserId)
+        {
+            var match = AvailableFriends.FirstOrDefault(x => x.UserId == recipientUserId);
+            if (match != null)
+                SelectedFriend = match;
+            else
+                _ = SelectFriendAsync(recipientUserId);
+
+            return Task.CompletedTask;
+        }
+
+        private async Task SelectFriendAsync(Guid recipientUserId)
+        {
+            _recipientUserId = recipientUserId;
+            OnPropertyChanged(nameof(SelectedFriendLabel));
+            UpdateCanSend();
+            await ReloadAsync();
+        }
+
+        private async Task ReloadAsync()
+        {
+            if (_myUserId == Guid.Empty || _recipientUserId == Guid.Empty)
+            {
+                MainThread.BeginInvokeOnMainThread(() => Messages.Clear());
+                return;
+            }
+
+            try
+            {
+                var msgs = await _chatService.GetConversationAsync(_myUserId, _recipientUserId);
+
+                MainThread.BeginInvokeOnMainThread(() =>
+                {
+                    Messages.Clear();
+                    foreach (var m in msgs)
+                        Messages.Add(MapToBubble(m));
+                });
             }
             catch { }
         }
@@ -90,7 +183,11 @@ namespace AllesApp.ViewModels
             };
         }
 
-        private bool CanSend => !IsBusy && !string.IsNullOrWhiteSpace(MessageText);
+        private bool CanSend =>
+            !IsBusy &&
+            !string.IsNullOrWhiteSpace(MessageText) &&
+            _myUserId != Guid.Empty &&
+            _recipientUserId != Guid.Empty;
 
         private void UpdateCanSend()
         {
@@ -100,19 +197,16 @@ namespace AllesApp.ViewModels
 
         private async Task SendAsync()
         {
-            if (string.IsNullOrWhiteSpace(MessageText)) return;
+            if (string.IsNullOrWhiteSpace(MessageText) || _recipientUserId == Guid.Empty)
+                return;
 
             var text = MessageText.Trim();
             MessageText = string.Empty;
 
-            // optimistic UI add
-            var outgoing = new UIChatBubble { Text = text, IsMine = true, SentAt = DateTime.Now, SenderId = _myUserId };
-            Messages.Add(outgoing);
-
-            // build ChatMessage
             var msg = new ChatMessage
             {
-                SenderId = _myUserId == Guid.Empty ? Guid.NewGuid() : _myUserId,
+                SenderId = _myUserId,
+                RecipientUserId = _recipientUserId,
                 Text = text,
                 SentAt = DateTime.UtcNow
             };
@@ -120,7 +214,8 @@ namespace AllesApp.ViewModels
             IsBusy = true;
             try
             {
-                await _chatService.SendMessageAsync(msg);
+                var created = await _chatService.SendMessageAsync(msg);
+                Messages.Add(MapToBubble(created));
             }
             finally
             {
@@ -128,17 +223,23 @@ namespace AllesApp.ViewModels
             }
         }
 
-        public event PropertyChangedEventHandler PropertyChanged;
+        public event PropertyChangedEventHandler? PropertyChanged;
 
-        protected void OnPropertyChanged([CallerMemberName] string name = null)
+        protected void OnPropertyChanged([CallerMemberName] string? name = null)
         {
             PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(name));
         }
     }
 
+    public class FriendChoice
+    {
+        public Guid UserId { get; set; }
+        public string DisplayText { get; set; } = string.Empty;
+    }
+
     public class UIChatBubble
     {
-        public string Text { get; set; }
+        public string Text { get; set; } = string.Empty;
         public bool IsMine { get; set; }
         public DateTime SentAt { get; set; }
         public Guid SenderId { get; set; }

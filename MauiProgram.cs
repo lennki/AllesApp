@@ -37,17 +37,22 @@ public static class MauiProgram
         builder.Services.AddTransient<AllesApp.ViewModels.KalenderViewModel>();
         builder.Services.AddTransient<AllesApp.Views.Kalender>();
 
+        // ...
         // Chat service and viewmodel
         builder.Services.AddSingleton(sp => new AllesApp.Services.Chat.ChatService(
             sp.GetService<Services.Supabase.SupabaseRepository<AllesApp.Models.ChatMessage>>()
         ));
+        builder.Services.AddSingleton<Services.Supabase.SupabaseFriendService>();
+
         builder.Services.AddTransient<AllesApp.ViewModels.ChatViewModel>(sp =>
         {
             var svc = sp.GetService<AllesApp.Services.Chat.ChatService>();
             var auth = sp.GetService<Services.Supabase.SupabaseAuthService>();
-            return new AllesApp.ViewModels.ChatViewModel(svc, auth);
+            var friends = sp.GetService<Services.Supabase.SupabaseFriendService>();
+            return new AllesApp.ViewModels.ChatViewModel(svc, auth, friends);
         });
         builder.Services.AddTransient<AllesApp.Views.Chat>();
+        // ...
 
         // Register ProfilViewModel so DI can inject SupabaseUserProfileService when available
         builder.Services.AddTransient<AllesApp.ViewModels.ProfilViewModel>(sp =>
