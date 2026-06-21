@@ -11,67 +11,128 @@
             </Style>
         </ResourceDictionary>
     </ContentPage.Resources>
+    <Grid>
+        <Grid Padding="12" RowDefinitions="Auto,*,Auto" RowSpacing="8">
+            <!-- obere Zeile: Picker über gesamte Breite, rechts kleiner Bearbeiten-Button -->
+            <Grid Grid.Row="0" ColumnDefinitions="*,Auto" ColumnSpacing="8" VerticalOptions="Start">
+                <Picker
+                    Grid.Column="0"
+                    ItemsSource="{Binding Lists}"
+                    ItemDisplayBinding="{Binding Name}"
+                    SelectedItem="{Binding SelectedList}"
+                    HorizontalOptions="FillAndExpand"
+                    VerticalOptions="Center"
+                    Margin="0,0,4,0" />
 
-    <Grid Padding="12" RowDefinitions="Auto,*,Auto" RowSpacing="8">
-        <!-- obere Zeile: Picker über gesamte Breite, rechts kleiner Bearbeiten-Button -->
-        <Grid Grid.Row="0" ColumnDefinitions="*,Auto" ColumnSpacing="8" VerticalOptions="Start">
-            <Picker
-                Grid.Column="0"
-                ItemsSource="{Binding Lists}"
-                ItemDisplayBinding="{Binding Name}"
-                SelectedItem="{Binding SelectedList}"
-                HorizontalOptions="FillAndExpand"
-                VerticalOptions="Center"
-                Margin="0,0,4,0" />
+                <!-- MVVM: Command-Bindings statt Clicked-Handler.
+                     Hier wird auf vorhandene ICommand-Eigenschaften im ViewModel gebunden. -->
+                <Button
+                    Grid.Column="1"
+                    Text="✎"
+                    WidthRequest="46"
+                    HeightRequest="36"
+                    Margin="0,0,8,0"
+                    VerticalOptions="Center"
+                    Command="{Binding BindingContext.OpenEditListCommand, Source={x:Reference ToDoPage}}" />
+            </Grid>
 
-            <!-- MVVM: Command-Bindings statt Clicked-Handler.
-                 Hier wird auf vorhandene ICommand-Eigenschaften im ViewModel gebunden. -->
-            <Button
-                Grid.Column="1"
-                Text="✎"
-                WidthRequest="44"
-                HeightRequest="36"
-                Margin="8,0,0,0"
-                VerticalOptions="Center"
-                Command="{Binding AddListCommand}" />
+            <CollectionView Grid.Row="1" x:Name="TasksList" ItemsSource="{Binding Tasks}" SelectionMode="None">
+                <CollectionView.ItemTemplate>
+                    <DataTemplate>
+                        <Grid ColumnDefinitions="Auto,*,Auto" Padding="6">
+                            <!-- TwoWay, und UpdateCommand wird ausgeführt, um Änderungen zu persistieren -->
+                            <CheckBox IsChecked="{Binding IsCompleted, Mode=TwoWay}"
+                                      VerticalOptions="Center" />
+
+                            <VerticalStackLayout Grid.Column="1" Spacing="2">
+                                <!-- TextDecorations temporär entfernt, um Converter-Probleme auszuschließen -->
+                                <Label Text="{Binding Title}" Style="{StaticResource PriorityLabelStyle}"/>
+                                <Label Text="{Binding DueAt, StringFormat='Fällig: {0:G}'}" FontSize="12" TextColor="Gray"/>
+                            </VerticalStackLayout>
+
+                            <HorizontalStackLayout Grid.Column="2" Spacing="4" VerticalOptions="Center">
+                                <!-- Edit -> ruft das UpdateCommand mit dem aktuellen Item auf -->
+                                <Button Text="Bearbeiten"
+                                        Command="{Binding BindingContext.UpdateCommand, Source={x:Reference ToDoPage}}"
+                                        CommandParameter="{Binding .}" />
+
+                                <!-- Löschen -> ruft das DeleteCommand im ViewModel auf -->
+                                <Button Text="🗑"
+                                        Command="{Binding BindingContext.DeleteCommand, Source={x:Reference ToDoPage}}"
+                                        CommandParameter="{Binding .}" />
+                            </HorizontalStackLayout>
+                        </Grid>
+                    </DataTemplate>
+                </CollectionView.ItemTemplate>
+            </CollectionView>
+
+            <Grid Grid.Row="2">
+                <!-- Hinweis: ViewModel hat aktuell kein dediziertes ICommand für interaktives Erstellen eines TaskItems.
+                     Hier wird vorerst das AddListCommand genutzt (falls gewünscht, später im ViewModel ein AddTodoCommand hinzufügen). -->
+                <Button Text="ToDo Hinzufügen" Command="{Binding AddToDoCommand}" />
+
+            </Grid>
         </Grid>
 
-        <CollectionView Grid.Row="1" x:Name="TasksList" ItemsSource="{Binding Tasks}" SelectionMode="None">
-            <CollectionView.ItemTemplate>
-                <DataTemplate>
-                    <Grid ColumnDefinitions="Auto,*,Auto" Padding="6">
-                        <!-- TwoWay, und UpdateCommand wird ausgeführt, um Änderungen zu persistieren -->
-                        <CheckBox IsChecked="{Binding IsCompleted, Mode=TwoWay}"
-                                  VerticalOptions="Center"
-                                  Command="{Binding BindingContext.UpdateCommand, Source={x:Reference ToDoPage}}"
-                                  CommandParameter="{Binding .}" />
+        <Grid x:Name="EditOverlay"
+              IsVisible="{Binding IsEditPopupVisible}"
+              BackgroundColor="#80000000"
+              InputTransparent="False">
 
-                        <VerticalStackLayout Grid.Column="1" Spacing="2">
-                            <!-- TextDecorations temporär entfernt, um Converter-Probleme auszuschließen -->
-                            <Label Text="{Binding Title}" Style="{StaticResource PriorityLabelStyle}"/>
-                            <Label Text="{Binding DueAt, StringFormat='Fällig: {0:G}'}" FontSize="12" TextColor="Gray"/>
-                        </VerticalStackLayout>
+            <Border Padding="16"
+                    BackgroundColor="White"
+                    VerticalOptions="Center"
+                    HorizontalOptions="Center"
+                    WidthRequest="520">
+                <VerticalStackLayout Spacing="12" WidthRequest="480">
+                    <Label Text="Listen bearbeiten" FontAttributes="Bold" FontSize="18" />
 
-                        <HorizontalStackLayout Grid.Column="2" Spacing="4" VerticalOptions="Center">
-                            <!-- Edit -> ruft das UpdateCommand mit dem aktuellen Item auf -->
-                            <Button Text="Bearbeiten"
-                                    Command="{Binding BindingContext.UpdateCommand, Source={x:Reference ToDoPage}}"
-                                    CommandParameter="{Binding .}" />
+                    <CollectionView ItemsSource="{Binding Lists}" SelectionMode="None"
+                                    HeightRequest="300">
+                        <CollectionView.ItemTemplate>
+                            <DataTemplate>
+                                <Grid ColumnDefinitions="*,Auto,Auto"
+                                      ColumnSpacing="8"
+                                      Padding="4">
 
-                            <!-- Löschen -> ruft das DeleteCommand im ViewModel auf -->
-                            <Button Text="Löschen"
-                                    Command="{Binding BindingContext.DeleteCommand, Source={x:Reference ToDoPage}}"
-                                    CommandParameter="{Binding .}" />
-                        </HorizontalStackLayout>
+                                    <!-- Listenname -->
+                                    <Label Grid.Column="0"
+                                           Margin="6,0,0,0"
+                                           Text="{Binding Name}"
+                                           VerticalOptions="Center"
+                                           HorizontalOptions="FillAndExpand"/>
+
+                                    <!-- Bearbeiten -->
+                                    <Button Grid.Column="1"
+                                            Text="✎"
+                                            WidthRequest="44"
+                                            HeightRequest="36"
+                                            Command="{Binding BindingContext.EditListCommand,
+                                                              Source={x:Reference ToDoPage}}"
+                                            CommandParameter="{Binding .}" />
+
+                                    <!-- Löschen -->
+                                    <Button Grid.Column="2"
+                                            Text="🗑"
+                                            WidthRequest="44"
+                                            HeightRequest="36"
+                                            Margin="0,0,6,0"
+                                            Command="{Binding BindingContext.DeleteListCommand,
+                                                              Source={x:Reference ToDoPage}}"
+                                            CommandParameter="{Binding .}" />
+
+                                </Grid>
+                            </DataTemplate>
+                        </CollectionView.ItemTemplate>
+                    </CollectionView>
+
+                    <Grid ColumnDefinitions="Auto,*,Auto">
+                        <Button Text="Abbrechen" Command="{Binding CancelEditListsViewCommand}" Grid.Column="0" Margin="6,9,0,9" />
+
+                        <Button Text="Hinzufügen" Command="{Binding AddListCommand}" Grid.Column="2" Margin="0,9,6,9" />
                     </Grid>
-                </DataTemplate>
-            </CollectionView.ItemTemplate>
-        </CollectionView>
-
-        <Grid Grid.Row="2">
-            <!-- Hinweis: ViewModel hat aktuell kein dediziertes ICommand für interaktives Erstellen eines TaskItems.
-                 Hier wird vorerst das AddListCommand genutzt (falls gewünscht, später im ViewModel ein AddTodoCommand hinzufügen). -->
-            <Button Text="ToDo Hinzufügen" Command="{Binding AddToDoCommand}" />
+                </VerticalStackLayout>
+            </Border>
         </Grid>
     </Grid>
 </ContentPage>

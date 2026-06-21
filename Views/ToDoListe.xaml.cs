@@ -1,5 +1,8 @@
 using AllesApp.ViewModels;
 using Microsoft.Maui.Controls;
+using System;
+using AllesApp.Helpers;
+using System.Threading.Tasks;
 
 namespace AllesApp.Views
 {
@@ -11,12 +14,22 @@ namespace AllesApp.Views
             BindingContext = viewModel;
         }
 
-        protected override void OnAppearing()
+        protected override async void OnAppearing()
         {
             base.OnAppearing();
-            // Minimal: View ruft nur das VM-Command auf, keine Business-Logik im Code-Behind.
-            if (BindingContext is ToDoListeViewModel vm && vm.LoadCommand?.CanExecute(null) == true)
-                vm.LoadCommand.Execute(null);
+
+            try
+            {
+                if (BindingContext is ToDoListeViewModel vm && vm.LoadCommand?.CanExecute(null) == true)
+                {
+                    vm.LoadCommand.Execute(null);
+                    await Task.Delay(10);
+                }
+            }
+            catch (Exception ex)
+            {
+                await PageDebugHelper.LogExceptionAsync(this, "OnAppearing.ExecuteLoadCommand", ex);
+            }
         }
     }
 }

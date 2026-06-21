@@ -1,12 +1,18 @@
 using System;
+using System.ComponentModel;
+using System.Runtime.CompilerServices;
 using System.Text.Json.Serialization;
 
 namespace AllesApp.Models
 {
     public enum TaskPriority { Low, Normal, High }
 
-    public class TaskItem : Entity
+    public class TaskItem : Entity, INotifyPropertyChanged
     {
+        public event PropertyChangedEventHandler PropertyChanged;
+        void OnPropertyChanged([CallerMemberName] string? name = null) =>
+            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(name));
+
         // Supabase: title
         [JsonPropertyName("title")]
         public string Title { get; set; }
@@ -21,7 +27,12 @@ namespace AllesApp.Models
 
         // Supabase: status ("open", "complete", "incomplete")
         [JsonPropertyName("status")]
-        public string Status { get; set; } = "open";
+        public string Status
+        {
+            get => _status;
+            set { _status = value; OnPropertyChanged(); OnPropertyChanged(nameof(IsCompleted)); }
+        }
+        private string _status = "incomplete";
 
         // Supabase: due_at
         [JsonPropertyName("due_at")]
@@ -41,11 +52,13 @@ namespace AllesApp.Models
         public bool IsCompleted
         {
             get => string.Equals(Status, "complete", StringComparison.OrdinalIgnoreCase);
-            set => Status = value ? "complete" : "open";
+            set
+            {
+                var newStatus = value ? "complete" : "incomplete";
+                if (string.Equals(Status, newStatus, StringComparison.OrdinalIgnoreCase)) return;
+                Status = newStatus;
+                // Status-Setter feuert PropertyChanged für IsCompleted bereits.
+            }
         }
-
-        // Falls du noch alte Namen im Code hast, markiere sie JsonIgnore
-        [JsonIgnore]
-        public string? Description { get => Notes; set => Notes = value; }
     }
 }
