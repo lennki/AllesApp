@@ -58,7 +58,7 @@
 
                                 <!-- Löschen -> ruft das DeleteCommand im ViewModel auf -->
                                 <Button Text="🗑"
-                                        Command="{Binding BindingContext.DeleteCommand, Source={x:Reference ToDoPage}}"
+                                        Command="{Binding BindingContext.DeleteToDoCommand, Source={x:Reference ToDoPage}}"
                                         CommandParameter="{Binding .}" />
                             </HorizontalStackLayout>
                         </Grid>

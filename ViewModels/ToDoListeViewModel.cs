@@ -61,7 +61,8 @@ namespace AllesApp.ViewModels
         public ICommand LoadCommand { get; }
         public ICommand AddCommand { get; }
         public ICommand UpdateCommand { get; }
-        public ICommand DeleteCommand { get; }
+        public ICommand DeleteToDoCommand { get; }
+        public ICommand DeleteListCommand { get; }
         public ICommand AddListCommand { get; }
         public ICommand AddToDoCommand { get; }
         public ICommand OpenEditListCommand { get; }
@@ -79,7 +80,8 @@ namespace AllesApp.ViewModels
             LoadCommand = new Command(async () => await Task.CompletedTask);
             AddCommand = new Command<TaskItem>(async (t) => { await Task.CompletedTask; });
             UpdateCommand = new Command<TaskItem>(async (t) => { await Task.CompletedTask; });
-            DeleteCommand = new Command<TaskItem>(async (t) => { await Task.CompletedTask; });
+            DeleteToDoCommand = new Command<TaskItem>(async (t) => { await Task.CompletedTask; });
+            DeleteListCommand = new Command<TaskItem>(async (t) => { await Task.CompletedTask; });
             AddListCommand = new Command(async () => { await Task.CompletedTask; });
             AddToDoCommand = new Command(async () => { await Task.CompletedTask; });
             OpenEditListCommand = new Command(async () => { await Task.CompletedTask; });
@@ -113,10 +115,16 @@ namespace AllesApp.ViewModels
                 await UpdateAsync(t);
             });
 
-            DeleteCommand = new Command<TaskItem>(async (t) =>
+            DeleteToDoCommand = new Command<TaskItem>(async (t) =>
             {
-                if (t == null) { Debug.WriteLine("[Debug] DeleteCommand invoked with null parameter"); return; }
-                await DeleteAsync(t);
+                if (t == null) { Debug.WriteLine("[Debug] DeleteToDoCommand invoked with null parameter"); return; }
+                await DeleteToDoAsync(t);
+            });
+
+            DeleteListCommand = new Command<TaskList>(async (l) =>
+            {
+                if (l == null) { Debug.WriteLine("[Debug] DeleteListCommand invoked with null parameter"); return; }
+                await DeleteListAsync(l);
             });
 
             OpenEditListCommand = new Command(async () =>
@@ -494,13 +502,32 @@ namespace AllesApp.ViewModels
             }
         }
 
-        public async Task DeleteAsync(TaskItem item)
+        public async Task DeleteToDoAsync(TaskItem item)
         {
             if (item == null) throw new ArgumentNullException(nameof(item));
             await _repo!.DeleteAsync(item.Id);
             var existing = Tasks.FirstOrDefault(t => t.Id == item.Id);
             if (existing != null) Tasks.Remove(existing);
         }
+
+        public async Task DeleteListAsync(TaskList list)
+        {
+            if (list == null) return;
+            var tasksToDelete = Tasks.Where(t => t.ListId == list.Id).ToList();
+
+            foreach (var task in tasksToDelete)
+            {
+                await _repo!.DeleteAsync(task.Id);
+            }
+
+            await _listRepo!.DeleteAsync(list.Id);
+
+            Lists.Remove(list);
+
+            foreach (var task in tasksToDelete)
+                Tasks.Remove(task);
+        }
+
 
         public async Task<TaskList> AddListAsync(string name)
         {
