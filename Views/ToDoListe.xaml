@@ -51,9 +51,9 @@
                             </VerticalStackLayout>
 
                             <HorizontalStackLayout Grid.Column="2" Spacing="4" VerticalOptions="Center">
-                                <!-- Edit -> ruft das UpdateCommand mit dem aktuellen Item auf -->
+                                <!-- Edit -> ändert den Namen der jeweiligen ToDo -->
                                 <Button Text="Bearbeiten"
-                                        Command="{Binding BindingContext.UpdateCommand, Source={x:Reference ToDoPage}}"
+                                        Command="{Binding BindingContext.EditToDoInteractiveCommand, Source={x:Reference ToDoPage}}"
                                         CommandParameter="{Binding .}" />
 
                                 <!-- Löschen -> ruft das DeleteCommand im ViewModel auf -->
@@ -107,7 +107,7 @@
                                             Text="✎"
                                             WidthRequest="44"
                                             HeightRequest="36"
-                                            Command="{Binding BindingContext.EditListCommand,
+                                            Command="{Binding BindingContext.EditListInteractiveCommand,
                                                               Source={x:Reference ToDoPage}}"
                                             CommandParameter="{Binding .}" />
 
@@ -127,9 +127,15 @@
                     </CollectionView>
 
                     <Grid ColumnDefinitions="Auto,*,Auto">
-                        <Button Text="Abbrechen" Command="{Binding CancelEditListsViewCommand}" Grid.Column="0" Margin="6,9,0,9" />
+                        <Button Text="Abbrechen"   
+                                Command="{Binding BindingContext.CancelEditListViewCommand,
+                                                  Source={x:Reference ToDoPage}}"
+                                                  Grid.Column="0" Margin="6,9,0,9" />
 
-                        <Button Text="Hinzufügen" Command="{Binding AddListCommand}" Grid.Column="2" Margin="0,9,6,9" />
+                        <Button Text="Hinzufügen" 
+                                Command="{Binding BindingContext.AddListCommand,
+                                                  Source={x:Reference ToDoPage}}"
+                                                  Grid.Column="2" Margin="0,9,6,9" />
                     </Grid>
                 </VerticalStackLayout>
             </Border>

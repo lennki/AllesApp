@@ -65,8 +65,9 @@ namespace AllesApp.ViewModels
         public ICommand AddListCommand { get; }
         public ICommand AddToDoCommand { get; }
         public ICommand OpenEditListCommand { get; }
-        public ICommand EditListCommand { get; }
         public ICommand CancelEditListViewCommand { get; }
+        public ICommand EditToDoInteractiveCommand { get; }
+        public ICommand EditListInteractiveCommand { get; }
 
         // Fallback-Konstruktor: keine Services vorhanden -> no-op VM, zeigt leere Listen
         public ToDoListeViewModel()
@@ -83,6 +84,8 @@ namespace AllesApp.ViewModels
             AddToDoCommand = new Command(async () => { await Task.CompletedTask; });
             OpenEditListCommand = new Command(async () => { await Task.CompletedTask; });
             CancelEditListViewCommand = new Command(async () => { await Task.CompletedTask; });
+            EditToDoInteractiveCommand = new Command(async () => { await Task.CompletedTask; });
+            EditListInteractiveCommand = new Command(async () => { await Task.CompletedTask; });
 
         }
 
@@ -96,7 +99,7 @@ namespace AllesApp.ViewModels
             LoadCommand = new Command(async () => await LoadAsync());
             AddListCommand = new Command(async () => await AddListInteractiveAsync());
             AddToDoCommand = new Command(async () => await AddToDo());
-            EditListCommand = new Command(async () => await EditListAsync());
+            
 
             AddCommand = new Command<TaskItem>(async (t) =>
             {
@@ -122,10 +125,22 @@ namespace AllesApp.ViewModels
                 IsEditPopupVisible = true;
             });
 
-            CancelEditListViewCommand =  new Command(() =>
+            CancelEditListViewCommand =  new Command(async () =>
             {
                 IsEditPopupVisible = false;
-            }); 
+            });
+
+            EditToDoInteractiveCommand = new Command<TaskItem>(async (t) => 
+            { 
+                if (t == null) { Debug.WriteLine("[Debug] EditToDoInteractiveCommand invoked with null parameter"); return; }
+                await EditToDoInteractiveAsync(t);
+            });
+
+            EditListInteractiveCommand = new Command<TaskList>(async (l) =>
+            {
+                if (l == null) { Debug.WriteLine("[Debug] EditListInteractiveCommand invoked with null parameter"); return; }
+                await EditListInteractiveAsync(l);
+            });
 
         }
 
@@ -327,9 +342,52 @@ namespace AllesApp.ViewModels
                 return null;
             }
         }
-        public async Task EditAsync(TaskItem item)
-        {
 
+        private async Task<string?> CallNameDisplay()
+        {
+            var name = await Application.Current.MainPage.DisplayPromptAsync("Bearbeiten", "Neuer Name:");
+
+            if (string.IsNullOrWhiteSpace(name))
+                return null;
+
+            return name.Trim();
+        }
+
+        public async Task EditToDoInteractiveAsync(TaskItem item)
+        {
+            if (item == null) return;
+
+            var newName = await CallNameDisplay();
+
+            if (string.IsNullOrWhiteSpace(newName))
+                return;
+
+            if (newName == item.Title)
+                return;
+
+            item.Title = newName;
+
+            await UpdateAsync(item);
+        }
+
+        public async Task EditListInteractiveAsync(TaskList list)
+        {
+            if (list == null) return;
+
+            var newName = await CallNameDisplay();
+
+            if (string.IsNullOrWhiteSpace(newName))
+                return;
+
+            if (newName == list.Name)
+                return;
+
+            list.Name = newName;
+            await _listRepo.UpdateAsync(list.Id, list);
+
+            var index = Lists.IndexOf(list);
+            if (index >= 0)
+                Lists[index] = list;
         }
 
         public async Task EditListAsync()
