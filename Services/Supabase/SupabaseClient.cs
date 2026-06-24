@@ -7,9 +7,11 @@ namespace AllesApp.Services.Supabase
     public class SupabaseClient
     {
         private readonly HttpClient _http;
+        public string BaseUrl { get; }
 
         public SupabaseClient(string url, string apiKey)
         {
+            BaseUrl = url.TrimEnd('/');
             _http = new HttpClient { BaseAddress = new Uri(url) };
             // Set API key header for Supabase REST
             _http.DefaultRequestHeaders.Add("apikey", apiKey);

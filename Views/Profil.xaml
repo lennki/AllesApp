@@ -24,19 +24,37 @@
                 </Button.Triggers>
             </Button>
 
-            <!-- Profilbild -->
-            <Border StrokeShape="RoundRectangle 75" 
-                    Stroke="LightGray" 
-                    StrokeThickness="2"
-                    HeightRequest="150" 
-                    WidthRequest="150" 
-                    HorizontalOptions="Center" 
-                    Margin="0,20,0,10">
-                <Image Source="{Binding Profilbild}" 
-                       Aspect="AspectFill" 
-                       HeightRequest="150" 
-                       WidthRequest="150" />
-            </Border>
+            <Grid ColumnDefinitions="*,Auto,*" ColumnSpacing="16" VerticalOptions="Center">
+
+                <Border Grid.Column="1"
+                        StrokeShape="RoundRectangle 75" 
+                        Stroke="LightGray" 
+                        StrokeThickness="2"
+                        HeightRequest="160" 
+                        WidthRequest="160" 
+                        HorizontalOptions="Center" 
+                        VerticalOptions="Center"
+                        Margin="0,10,0,10">
+                    <Border.GestureRecognizers>
+                        <TapGestureRecognizer Command="{Binding ProfilbildAendernCommand}" />
+                    </Border.GestureRecognizers>
+                    <Image Source="{Binding Profilbild}" 
+                           Aspect="AspectFit" 
+                           HeightRequest="160" 
+                           WidthRequest="160" />
+                </Border>
+
+                <Button Grid.Column="2"
+                        Text="Speichern"
+                        Command="{Binding SaveCommand}"
+                        IsEnabled="{Binding CanSave}"
+                        HeightRequest="50"
+                        FontAttributes="Bold"
+                        HorizontalOptions="End"
+                        VerticalOptions="Start"
+                        Margin="0,10,0,0"
+                        IsVisible="{Binding IsOwnProfile}" />
+            </Grid>
 
             <!-- Name -->
             <Entry Text="{Binding Name}" 
@@ -139,7 +157,7 @@
                 </HorizontalStackLayout>
 
                 <VerticalStackLayout IsVisible="{Binding IsFreundeSichtbar}">
-                    <BoxView HeightRequest="1" Color="LightGray" Margin="0,0,0,10" />
+                    <Label Text="Freunde" FontAttributes="Bold" FontSize="18" Margin="0,0,0,10" />
 
                     <CollectionView ItemsSource="{Binding Freunde}" SelectionMode="None">
                         <CollectionView.ItemTemplate>
@@ -290,9 +308,8 @@
             </VerticalStackLayout>
 
             <!-- Save controls with feedback (Botton of page) -->
-            <VerticalStackLayout Spacing="10" Margin="0,30,0,10" HorizontalOptions="Fill" IsVisible="{Binding IsOwnProfile}">
+            <VerticalStackLayout Spacing="10" Margin="0,10,0,10" HorizontalOptions="Fill" IsVisible="{Binding IsOwnProfile}">
                 <Label Text="{Binding StatusMessage}" TextColor="{Binding StatusColor}" HorizontalOptions="Center" />
-                <Button Text="Speichern" Command="{Binding SaveCommand}" IsEnabled="{Binding CanSave}" HeightRequest="50" FontAttributes="Bold" />
                 <ActivityIndicator IsRunning="{Binding IsBusy}" IsVisible="{Binding IsBusy}" WidthRequest="24" HeightRequest="24" HorizontalOptions="Center" />
             </VerticalStackLayout>
 

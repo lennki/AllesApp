@@ -45,6 +45,8 @@ namespace AllesApp.Services.Supabase
 
         public async Task<T> AddAsync(T item)
         {
+            EnsureItemId(item);
+
             // include select so Supabase returns the created row
             var resp = await _client.Http.PostAsJsonAsync($"/rest/v1/{_table}?select=*", item);
             var json = await resp.Content.ReadAsStringAsync();
@@ -79,6 +81,21 @@ namespace AllesApp.Services.Supabase
             if (!resp.IsSuccessStatusCode)
             {
                 throw new InvalidOperationException($"Supabase DELETE failed {resp.StatusCode}: {json}");
+            }
+        }
+
+        private static void EnsureItemId(T item)
+        {
+            var idProperty = typeof(T).GetProperty("Id");
+            if (idProperty == null || idProperty.PropertyType != typeof(Guid) || !idProperty.CanWrite)
+            {
+                return;
+            }
+
+            var current = (Guid)(idProperty.GetValue(item) ?? Guid.Empty);
+            if (current == Guid.Empty)
+            {
+                idProperty.SetValue(item, Guid.NewGuid());
             }
         }
     }

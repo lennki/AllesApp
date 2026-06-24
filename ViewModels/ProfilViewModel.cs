@@ -2,9 +2,12 @@
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.ComponentModel;
+using System.Net.Http;
+using System.IO;
 using System.Runtime.CompilerServices;
 using System.Windows.Input;
 using Microsoft.Maui.Controls;
+using Microsoft.Maui.Storage;
 using AllesApp.Models;
 using AllesApp.Services;
 using AllesApp.Services.Supabase;
@@ -17,6 +20,7 @@ namespace AllesApp.ViewModels
         private readonly SupabaseAuthService? _authService;
         private readonly SupabaseFriendRequestService? _friendRequestService;
         private readonly SupabaseFriendService? _friendService;
+        private readonly SupabaseClient? _supabaseClient;
 
         // local UI-backed fields (keep existing design bindings)
         private string _profilbild;
@@ -26,12 +30,22 @@ namespace AllesApp.ViewModels
         private DateTime _geburtstag;
         private bool _isBusy;
         private string _userId;
+        private bool _suppressDirtyTracking;
+        private bool _hasUnsavedChanges;
 
         private bool _isOwnProfile;
         public bool IsOwnProfile
         {
             get => _isOwnProfile;
-            set { _isOwnProfile = value; OnPropertyChanged(); }
+            set
+            {
+                _isOwnProfile = value;
+                OnPropertyChanged();
+                if (ProfilbildAendernCommand is Command c)
+                {
+                    c.ChangeCanExecute();
+                }
+            }
         }
 
         private bool _isFreundeSichtbar;
@@ -82,43 +96,49 @@ namespace AllesApp.ViewModels
         public bool IsLocalOnly
         {
             get => _isLocalOnlyProp;
-            set { _isLocalOnlyProp = value; OnPropertyChanged(); }
+            set { SetField(ref _isLocalOnlyProp, value); }
         }
 
         public string Profilbild
         {
             get => _profilbild;
-            set { _profilbild = value; OnPropertyChanged(); UpdateCanSave(); }
+            set { SetField(ref _profilbild, value); }
         }
 
         public string Name
         {
             get => _name;
-            set { _name = value; OnPropertyChanged(); UpdateCanSave(); }
+            set { SetField(ref _name, value); }
         }
 
         public string Beschreibung
         {
             get => _beschreibung;
-            set { _beschreibung = value; OnPropertyChanged(); UpdateCanSave(); }
+            set { SetField(ref _beschreibung, value); }
         }
 
         public string Standort
         {
             get => _standort;
-            set { _standort = value; OnPropertyChanged(); UpdateCanSave(); }
+            set { SetField(ref _standort, value); }
         }
 
         public DateTime Geburtstag
         {
             get => _geburtstag;
-            set { _geburtstag = value; OnPropertyChanged(); UpdateCanSave(); }
+            set { SetField(ref _geburtstag, value); }
         }
 
         public bool IsBusy
         {
             get => _isBusy;
             set { _isBusy = value; OnPropertyChanged(); UpdateCanSave(); }
+        }
+
+        public bool HasUnsavedChanges
+        {
+            get => _hasUnsavedChanges;
+            private set { _hasUnsavedChanges = value; OnPropertyChanged(); }
         }
 
         private string _statusMessage;
@@ -156,6 +176,7 @@ namespace AllesApp.ViewModels
         public ICommand FreundschaftsanfrageSendenCommand { get; set; }
         public ICommand AnfrageAnnehmenCommand { get; set; }
         public ICommand AnfrageAblehnenCommand { get; set; }
+        public ICommand ProfilbildAendernCommand { get; set; }
 
         private bool IsValidEmail(string email)
         {
@@ -196,6 +217,7 @@ namespace AllesApp.ViewModels
             _authService = authService;
             _friendRequestService = friendRequestService;
             _friendService = friendService;
+            _supabaseClient = GetSupabaseClient();
             InitializeDefaults();
         }
 
@@ -228,6 +250,7 @@ namespace AllesApp.ViewModels
 
         private void InitializeDefaults()
         {
+            _suppressDirtyTracking = true;
             IsOwnProfile = true;
             Freunde = new ObservableCollection<UserProfile>();
             AlleUser = new ObservableCollection<UserProfile>();
@@ -244,6 +267,8 @@ namespace AllesApp.ViewModels
             Name = "";
             Beschreibung = "";
             Standort = "";
+            HasUnsavedChanges = false;
+            _suppressDirtyTracking = false;
 
             SaveCommand = new Command(async () => await SaveAsync(), () => CanSave);
             LoadCommand = new Command(async () => await LoadAsync());
@@ -280,6 +305,11 @@ namespace AllesApp.ViewModels
             {
                 IsAddFriendsVisible =
                     !IsAddFriendsVisible;
+
+                if (IsAddFriendsVisible)
+                {
+                    IsFreundeSichtbar = false;
+                }
             });
 
             FreundschaftsanfrageSendenCommand =
@@ -296,6 +326,8 @@ namespace AllesApp.ViewModels
                 };
 
                 await _friendRequestService.AddAsync(request);
+
+                await LoadPotentialFriendsAsync();
 
                 await Application.Current.MainPage.DisplayAlert(
                     "Freundschaft",
@@ -343,7 +375,17 @@ namespace AllesApp.ViewModels
                 Freundschaftsanfragen.Remove(request);
             });
 
-            ToggleFreundeCommand = new Command(() => IsFreundeSichtbar = !IsFreundeSichtbar);
+            ProfilbildAendernCommand = new Command(async () => await ChangeProfilbildAsync(), () => IsOwnProfile);
+
+            ToggleFreundeCommand = new Command(() =>
+            {
+                IsFreundeSichtbar = !IsFreundeSichtbar;
+
+                if (IsFreundeSichtbar)
+                {
+                    IsAddFriendsVisible = false;
+                }
+            });
 
             ZurueckCommand = new Command(async () =>
             {
@@ -353,23 +395,6 @@ namespace AllesApp.ViewModels
             // If we have an auth service, try to load our own profile
             if (_authService == null || _profileService == null)
             {
-                //Task.Run(async () => 
-                //{
-                //    try
-                //    {
-                //        var curId = await _authService.GetCurrentUserIdAsync();
-                //        if (!string.IsNullOrWhiteSpace(curId) && Guid.TryParse(curId, out _))
-                //        {
-                //            UserId = curId;
-                //            MainThread.BeginInvokeOnMainThread(async () => 
-                //            {
-                //                await LoadAsync();
-                //            });
-                //        }
-                //    }
-                //    catch (Exception) { /* ignore */ }
-                //});
-
                 return;
             }
 
@@ -385,6 +410,86 @@ namespace AllesApp.ViewModels
             //await LoadAsync();
         }
 
+        private async Task ChangeProfilbildAsync()
+        {
+            if (_profileService == null)
+                return;
+
+            if (!IsOwnProfile)
+                return;
+
+            var file = await FilePicker.Default.PickAsync(new PickOptions
+            {
+                PickerTitle = "Profilbild auswählen",
+                FileTypes = FilePickerFileType.Images
+            });
+
+            if (file == null)
+                return;
+
+            if (!Guid.TryParse(UserId, out var userId))
+                return;
+
+            var fileName = $"{userId:N}_{Guid.NewGuid():N}{Path.GetExtension(file.FileName)}";
+            var publicUrl = await UploadAvatarAsync(file, fileName);
+            if (string.IsNullOrWhiteSpace(publicUrl))
+                return;
+
+            Profilbild = publicUrl;
+            AvatarUrl = publicUrl;
+
+            var model = new UserProfile
+            {
+                UserId = userId,
+                Username = Username,
+                DisplayName = DisplayName,
+                Email = Email,
+                AvatarUrl = publicUrl,
+                Bio = Beschreibung,
+                Location = Standort,
+                Birthday = Geburtstag,
+                IsLocalOnly = IsLocalOnly
+            };
+
+            await _profileService.UpdateAsync(userId, model);
+            StatusMessage = "Profilbild aktualisiert.";
+            StatusColor = "Green";
+        }
+
+        private async Task<string?> UploadAvatarAsync(FileResult file, string fileName)
+        {
+            if (_supabaseClient == null)
+                return null;
+
+            await using var stream = await file.OpenReadAsync();
+            using var memory = new MemoryStream();
+            await stream.CopyToAsync(memory);
+
+            var content = new ByteArrayContent(memory.ToArray());
+            var contentType = file.ContentType ?? "application/octet-stream";
+            content.Headers.ContentType = System.Net.Http.Headers.MediaTypeHeaderValue.Parse(contentType);
+
+            var response = await _supabaseClient.Http.PostAsync($"/storage/v1/object/avatars/{fileName}", content);
+            if (!response.IsSuccessStatusCode)
+            {
+                return null;
+            }
+
+            return $"{_supabaseClient.BaseUrl}/storage/v1/object/public/avatars/{fileName}";
+        }
+
+        private SupabaseClient? GetSupabaseClient()
+        {
+            try
+            {
+                return IPlatformApplication.Current?.Services.GetService<SupabaseClient>();
+            }
+            catch
+            {
+                return null;
+            }
+        }
+
         private void UpdateCanSave()
         {
             // update the CanExecute state of SaveCommand
@@ -394,12 +499,12 @@ namespace AllesApp.ViewModels
             }
             OnPropertyChanged(nameof(CanSave));
         }
-        private async System.Threading.Tasks.Task SaveAsync()
+        public async System.Threading.Tasks.Task<bool> SaveAsync()
         {
             if (_profileService == null)
             {
                 await Application.Current.MainPage.DisplayAlert("Fehler", "Supabase service not available.", "OK");
-                return;
+                return false;
             }
 
             Guid id = Guid.Empty;
@@ -422,7 +527,7 @@ namespace AllesApp.ViewModels
             {
                 StatusMessage = "Email ist erforderlich und muss ein gültiges Format haben.";
                 StatusColor = "Red";
-                return;
+                return false;
             }
 
             var username = string.IsNullOrWhiteSpace(Username) ? (Name?.Replace(" ", "").ToLowerInvariant() ?? $"user{Guid.NewGuid():N}") : Username.Trim();
@@ -458,12 +563,15 @@ namespace AllesApp.ViewModels
                 UserId = saved.UserId.ToString();
                 StatusMessage = "Profil gespeichert.";
                 StatusColor = "Green";
+                HasUnsavedChanges = false;
                 await LoadPotentialFriendsAsync();
+                return true;
             }
             catch (Exception ex)
             {
                 StatusMessage = "Fehler beim Speichern: " + ex.Message + Environment.NewLine + ex.ToString();
                 StatusColor = "Red";
+                return false;
             }
             finally
             {
@@ -487,6 +595,7 @@ namespace AllesApp.ViewModels
             StatusMessage = string.Empty;
             try
             {
+                _suppressDirtyTracking = true;
                 var loaded = await _profileService.GetAsync(id);
                 if (loaded == null)
                 {
@@ -525,7 +634,25 @@ namespace AllesApp.ViewModels
             }
             finally
             {
+                _suppressDirtyTracking = false;
                 IsBusy = false;
+            }
+        }
+
+        private void SetField<T>(ref T field, T value)
+        {
+            if (EqualityComparer<T>.Default.Equals(field, value))
+            {
+                return;
+            }
+
+            field = value;
+            OnPropertyChanged();
+            UpdateCanSave();
+
+            if (!_suppressDirtyTracking)
+            {
+                HasUnsavedChanges = true;
             }
         }
 
@@ -611,10 +738,21 @@ namespace AllesApp.ViewModels
             var friends = await _friendService.GetFriendsAsync(myId);
             var friendIds = friends.Select(f => f.UserId);
 
+            var requests = _friendRequestService == null
+                ? Array.Empty<FriendRequest>()
+                : await _friendRequestService.GetAllAsync();
+
+            var pendingRequestIds = requests
+                .Where(r => r.Status == "pending" && (r.SenderId == myId || r.ReceiverId == myId))
+                .Select(r => r.SenderId == myId ? r.ReceiverId : r.SenderId);
+
             var exclude = new HashSet<Guid>();
             exclude.Add(myId);
 
             foreach (var id in friendIds)
+                exclude.Add(id);
+
+            foreach (var id in pendingRequestIds)
                 exclude.Add(id);
 
             var filtered = allUsers

@@ -8,7 +8,7 @@ namespace AllesApp.Models
     public class Friend
     {
         [JsonPropertyName("id")]
-        public Guid Id { get; set; }
+        public Guid Id { get; set; } = Guid.NewGuid();
 
         [JsonPropertyName("user_id")]
         public Guid UserId { get; set; }
