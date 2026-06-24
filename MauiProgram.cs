@@ -34,17 +34,14 @@ public static class MauiProgram
 		builder.Services.AddTransient<Karte>();
 		builder.Services.AddSingleton<AppShellViewModel>();
 		builder.Services.AddTransient<Profil>();
-		builder.Services.AddTransient<ProfilViewModel>();
-
-        // Register ProfilViewModel so DI can inject SupabaseUserProfileService when available
-  //      builder.Services.AddTransient<ProfilViewModel>(sp =>
-		//{
-		//	var profilService = sp.GetRequiredService<SupabaseUserProfileService>();
-		//	var authService = sp.GetRequiredService<SupabaseAuthService>();
-		//	var friendRequestService = sp.GetRequiredService<SupabaseFriendRequestService>();
-		//	var friendService = sp.GetRequiredService<SupabaseFriendService>();
-		//	return new ProfilViewModel(profilService, authService, friendRequestService, friendService);
-  //      });
+		builder.Services.AddTransient<ProfilViewModel>(sp =>
+		{
+			var profilService = sp.GetRequiredService<SupabaseUserProfileService>();
+			var authService = sp.GetRequiredService<SupabaseAuthService>();
+			var friendRequestService = sp.GetRequiredService<SupabaseFriendRequestService>();
+			var friendService = sp.GetRequiredService<SupabaseFriendService>();
+			return new ProfilViewModel(profilService, authService, friendRequestService, friendService);
+		});
 
 		// Supabase settings from environment variables (or set them in platform-specific code)
 		var supabaseUrl = Environment.GetEnvironmentVariable("SUPABASE_URL");

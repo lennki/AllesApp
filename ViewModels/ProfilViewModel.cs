@@ -15,8 +15,8 @@ namespace AllesApp.ViewModels
     {
         private readonly SupabaseUserProfileService? _profileService;
         private readonly SupabaseAuthService? _authService;
-        private readonly IFriendRequestService? _friendRequestService;
-        private readonly IFriendService? _friendService;
+        private readonly SupabaseFriendRequestService? _friendRequestService;
+        private readonly SupabaseFriendService? _friendService;
 
         // local UI-backed fields (keep existing design bindings)
         private string _profilbild;
@@ -190,7 +190,7 @@ namespace AllesApp.ViewModels
             InitializeDefaults();
         }
 
-        public ProfilViewModel(SupabaseUserProfileService profileService, SupabaseAuthService authService, IFriendRequestService friendRequestService, IFriendService friendService)
+        public ProfilViewModel(SupabaseUserProfileService profileService, SupabaseAuthService authService, SupabaseFriendRequestService friendRequestService, SupabaseFriendService friendService)
         {
             _profileService = profileService;
             _authService = authService;
@@ -206,8 +206,23 @@ namespace AllesApp.ViewModels
                 return;
             }
 
-            var curId = await _authService.GetCurrentUserIdAsync();
-            UserId = curId;
+            if (IsOwnProfile)
+            {
+                var curId = await _authService.GetCurrentUserIdAsync();
+                if (!string.IsNullOrWhiteSpace(curId))
+                {
+                    UserId = curId;
+                }
+            }
+            else if (string.IsNullOrWhiteSpace(UserId))
+            {
+                var curId = await _authService.GetCurrentUserIdAsync();
+                if (!string.IsNullOrWhiteSpace(curId))
+                {
+                    UserId = curId;
+                }
+            }
+
             await LoadAsync();
         }
 
@@ -242,6 +257,10 @@ namespace AllesApp.ViewModels
 
                 vm.IsOwnProfile = false;
                 vm.UserId = freund.UserId.ToString();
+                vm.Name = freund.DisplayName ?? string.Empty;
+                vm.Username = freund.Username ?? string.Empty;
+                vm.Email = freund.Email ?? string.Empty;
+                vm.Profilbild = freund.AvatarUrl ?? string.Empty;
 
                 await vm.LoadAsync();
 
@@ -476,17 +495,17 @@ namespace AllesApp.ViewModels
                     return;
                 }
 
-                Username = loaded.Username;
-                DisplayName = loaded.DisplayName;
-                Email = loaded.Email;
-                AvatarUrl = loaded.AvatarUrl;
+                Username = loaded.Username ?? string.Empty;
+                DisplayName = loaded.DisplayName ?? string.Empty;
+                Email = loaded.Email ?? string.Empty;
+                AvatarUrl = loaded.AvatarUrl ?? string.Empty;
                 IsLocalOnly = loaded.IsLocalOnly;
 
                 // Bind mapped properties that match the UI Fields
-                Name = loaded.DisplayName;
-                Profilbild = loaded.AvatarUrl;
-                Beschreibung = loaded.Bio;
-                Standort = loaded.Location;
+                Name = loaded.DisplayName ?? string.Empty;
+                Profilbild = loaded.AvatarUrl ?? string.Empty;
+                Beschreibung = loaded.Bio ?? string.Empty;
+                Standort = loaded.Location ?? string.Empty;
                 Geburtstag = loaded.Birthday ?? DateTime.Today;
 
                 StatusMessage = string.Empty; // clear any previous message without showing 'Profil geladen'
@@ -512,8 +531,11 @@ namespace AllesApp.ViewModels
 
         private async Task LoadFriendRequestsAsync()
         {
-            if (_friendRequestService == null)
+                if (_friendRequestService == null)
                 return;
+
+                if (!Guid.TryParse(UserId, out var currentUserId))
+                    return;
 
             var requests =
                 await _friendRequestService.GetAllAsync();
@@ -522,7 +544,7 @@ namespace AllesApp.ViewModels
 
             foreach (var request in requests)
             {
-                if (request.ReceiverId != Guid.Parse(UserId))
+                if (request.ReceiverId != currentUserId)
                     continue;
 
                 if (request.Status != "pending")
@@ -553,7 +575,8 @@ namespace AllesApp.ViewModels
 
             Console.WriteLine("Alle Freunde geladen.");
 
-            var currentUserId = Guid.Parse(UserId);
+            if (!Guid.TryParse(UserId, out var currentUserId))
+                return;
 
             foreach (var relation in allFriends)
             {
@@ -579,25 +602,19 @@ namespace AllesApp.ViewModels
             if (_profileService == null || _authService == null)
                 return;
 
-            var myId = Guid.Parse(await _authService.GetCurrentUserIdAsync());
+            var currentUserIdText = await _authService.GetCurrentUserIdAsync();
+            if (!Guid.TryParse(currentUserIdText, out var myId))
+                return;
 
             var allUsers = await _profileService.GetAllAsync();
 
             var friends = await _friendService.GetFriendsAsync(myId);
-            var requests = await _friendRequestService.GetIncomingRequestsAsync(myId);
-
             var friendIds = friends.Select(f => f.UserId);
-
-            var requestIds = requests
-                .Select(r => r.SenderId == myId ? r.ReceiverId : r.SenderId);
 
             var exclude = new HashSet<Guid>();
             exclude.Add(myId);
 
             foreach (var id in friendIds)
-                exclude.Add(id);
-
-            foreach (var id in requestIds)
                 exclude.Add(id);
 
             var filtered = allUsers

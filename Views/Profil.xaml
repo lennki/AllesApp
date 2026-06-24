@@ -151,8 +151,8 @@
                                             CommandParameter="{Binding .}" />
                                     </Grid.GestureRecognizers>
 
-                                    <Border Grid.Column="0" StrokeShape="RoundRectangle 25" Stroke="LightGray" StrokeThickness="1" HeightRequest="50" WidthRequest="50" Margin="0,0,15,0">
-                                        <Image Source="{Binding ProfilePicture}" Aspect="AspectFill" />
+                                     <Border Grid.Column="0" StrokeShape="RoundRectangle 25" Stroke="LightGray" StrokeThickness="1" HeightRequest="50" WidthRequest="50" Margin="0,0,15,0">
+                                         <Image Source="{Binding AvatarUrl}" Aspect="AspectFill" />
                                     </Border>
 
                                     <VerticalStackLayout Grid.Column="1" VerticalOptions="Center">
