@@ -71,9 +71,16 @@ public static class MauiProgram
             builder.Services.AddSingleton<global::Supabase.Client>(sp =>
             {
                 var settings = sp.GetRequiredService<Services.Supabase.SupabaseSettings>();
-                return new global::Supabase.Client(settings.Url, settings.ApiKey);
-            });
 
+                // Supabase Optionen konfigurieren (z.B. AutoRefreshToken etc.)
+                var options = new global::Supabase.SupabaseOptions
+                {
+                    AutoRefreshToken = true,
+                    AutoConnectRealtime = true // Wichtig für Realtime!
+                };
+
+                return new global::Supabase.Client(settings.Url, settings.ApiKey, options);
+            });
             builder.Services.AddSingleton<Services.Supabase.SupabaseAuthService>();
 
             builder.Services.AddSingleton(sp => new Services.Supabase.SupabaseRepository<AllesApp.Models.TaskItem>(supaClient, "tasks"));
