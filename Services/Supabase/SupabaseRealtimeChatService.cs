@@ -36,15 +36,24 @@ namespace AllesApp.Services.Supabase
 
         public async Task InitializeAsync()
         {
-            if (_client != null)
-                return;
+            try
+            {
+                if (_client != null)
+                    return;
 
-            _client = CreateSupabaseClient();
-            if (_client == null)
-                throw new InvalidOperationException("Supabase Realtime-Client konnte nicht erstellt werden.");
+                _client = CreateSupabaseClient();
+                if (_client == null)
+                    throw new InvalidOperationException("Supabase Realtime-Client konnte nicht erstellt werden.");
 
-            await TryApplyStoredSessionAsync(_client);
-            await InvokeIfExistsAsync(_client, "InitializeAsync");
+                await TryApplyStoredSessionAsync(_client);
+                await InvokeIfExistsAsync(_client, "InitializeAsync");
+            }
+            catch (Exception ex)
+            {
+                Debug.WriteLine($"[Initialize] {ex.GetType().FullName}: {ex.Message}");
+                Debug.WriteLine(ex.StackTrace);
+                throw;
+            }
         }
 
         public async Task SubscribeAsync(Guid myUserId, Guid friendUserId)
@@ -65,8 +74,22 @@ namespace AllesApp.Services.Supabase
 
             AttachPostgresChangeHandler(_channel, ChatSchema, ChatTable);
 
-            await InvokeIfExistsAsync(_realtimeClient, "ConnectAsync", "Connect");
-            await InvokeIfExistsAsync(_channel, "Subscribe", "SubscribeAsync");
+            try
+            {
+                Debug.WriteLine("Connecting realtime...");
+                await InvokeIfExistsAsync(_realtimeClient, "ConnectAsync", "Connect");
+                Debug.WriteLine("Realtime connect done.");
+
+                Debug.WriteLine("Subscribing channel...");
+                await InvokeIfExistsAsync(_channel!, "Subscribe", "SubscribeAsync");
+                Debug.WriteLine("Channel subscribe done.");
+            }
+            catch (Exception ex)
+            {
+                Debug.WriteLine($"MISSING METHOD: {ex.GetType().Name}: {ex.Message}");
+                Debug.WriteLine(ex.StackTrace);
+                throw;
+            }
 
             Debug.WriteLine("Realtime-Chat-Subscription aktiv.");
         }
@@ -147,20 +170,17 @@ namespace AllesApp.Services.Supabase
             if (session == null)
                 return;
 
+            var accessToken = session.Value.AccessToken;
+            var refreshToken = session.Value.RefreshToken;
+
+            // 1) Auth setzen (bei dir klappt LoadSession ( ) offenbar)
             var authObj = GetPropertyValue(client, new[] { "Auth", "AuthApi", "GoTrue" });
             if (authObj == null)
                 return;
 
-            var accessToken = session.Value.AccessToken;
-            var refreshToken = session.Value.RefreshToken;
+            var methodNames = new[] { "SetSession", "SetAuth", "SetAuthToken", "LoadSession" };
 
-            var methodNames = new[]
-            {
-                "SetSession",
-                "SetAuth",
-                "SetAuthToken",
-                "LoadSession"
-            };
+            bool authApplied = false;
 
             foreach (var methodName in methodNames)
             {
@@ -177,16 +197,46 @@ namespace AllesApp.Services.Supabase
                         if (args == null)
                             continue;
 
+                        Debug.WriteLine($"Trying Auth method: {method.Name} ({string.Join(", ", method.GetParameters().Select(p => p.ParameterType.Name))})");
+
                         var result = method.Invoke(authObj, args);
                         if (result is Task task)
                             await task;
 
-                        return;
+                        authApplied = true;
+                        Debug.WriteLine($"Auth applied via: {method.Name}");
+                        break;
                     }
-                    catch
+                    catch (Exception ex)
                     {
+                        Debug.WriteLine($"Auth method failed: {method.Name} -> {ex.GetType().Name}: {ex.Message}");
+                        Debug.WriteLine(ex.StackTrace);
                     }
                 }
+
+                if (authApplied)
+                    break;
+            }
+
+            if (!authApplied)
+                Debug.WriteLine("Auth-Session konnte via Reflection nicht gesetzt werden.");
+
+            // 2) Danach: Realtime explizit authentifizieren (oft nötig)
+            try
+            {
+                // 2) Danach: Realtime explizit authentifizieren (DEAKTIVIERT)
+
+                // In deinem Setup führt das Reflection-Setzen (z.B. SetAuth(string)) zu:
+
+                // System.MissingMethodException. Daher lassen wir es weg.
+
+                // Session wird bereits über LoadSession/Auth gesetzt.
+
+                return;
+            }
+            catch (Exception ex)
+            {
+                Debug.WriteLine($"Realtime auth setup failed: {ex.GetType().Name}: {ex.Message}");
             }
         }
 
@@ -237,6 +287,9 @@ namespace AllesApp.Services.Supabase
 
         private void AttachPostgresChangeHandler(object channel, string schema, string table)
         {
+            
+
+
             var method = channel.GetType()
                 .GetMethods(BindingFlags.Public | BindingFlags.Instance)
                 .FirstOrDefault(m =>
@@ -252,6 +305,15 @@ namespace AllesApp.Services.Supabase
 
             method.Invoke(channel, new object?[] { listenTypeArg, callback });
             Debug.WriteLine($"Realtime-Handler gesetzt über Methode: {method.Name}");
+
+            Debug.WriteLine($"Attach handler: schema={schema} table={table}");
+            Debug.WriteLine($"Using method: {method}");
+            Debug.WriteLine($"ListenType param type: {parameters[0].ParameterType}");
+            Debug.WriteLine($"Callback param type: {parameters[1].ParameterType}");
+
+            Debug.WriteLine($"Built listenTypeArg type: {listenTypeArg?.GetType().FullName}");
+            Debug.WriteLine($"Built callback delegate type: {callback?.GetType().FullName}");
+
         }
 
         private static object BuildListenTypeArgument(Type enumType)
@@ -270,6 +332,9 @@ namespace AllesApp.Services.Supabase
 
         private Delegate CreateCallbackDelegate(Type delegateType)
         {
+            Debug.WriteLine("[RECEIVED] Postgres change callback fired");
+
+
             var invoke = delegateType.GetMethod("Invoke");
             if (invoke == null)
                 throw new InvalidOperationException("Callback-Delegat hat keine Invoke-Methode.");
@@ -277,6 +342,10 @@ namespace AllesApp.Services.Supabase
             var parameters = invoke.GetParameters()
                 .Select(p => Expression.Parameter(p.ParameterType, p.Name))
                 .ToArray();
+
+            Debug.WriteLine("Callback Invoke params:");
+            foreach (var p in invoke.GetParameters())
+                Debug.WriteLine($"- {p.ParameterType.FullName}");
 
             Expression payloadExpression;
 
@@ -286,7 +355,12 @@ namespace AllesApp.Services.Supabase
             }
             else
             {
-                var payloadParam = parameters[parameters.Length - 1];
+                var payloadParam = parameters.FirstOrDefault(p =>
+                    p.Type != typeof(System.Threading.CancellationToken) &&
+                    !string.Equals(p.Name, "cancellationToken", StringComparison.OrdinalIgnoreCase) &&
+                    !p.Type.Name.Contains("CancellationToken", StringComparison.OrdinalIgnoreCase)
+                ) ?? parameters.Last();
+
                 payloadExpression = Expression.Convert(payloadParam, typeof(object));
             }
 
@@ -353,7 +427,18 @@ namespace AllesApp.Services.Supabase
         private static ChatMessage? TryExtractChatMessage(object? payload)
         {
             if (payload == null)
+            {
+                Debug.WriteLine("[TryExtractChatMessage] payload is null");
                 return null;
+            }
+
+            Debug.WriteLine($"[TryExtractChatMessage] payloadType={payload.GetType().FullName}");
+
+            try
+            {
+                Debug.WriteLine($"[TryExtractChatMessage] payloadJson={JsonSerializer.Serialize(payload)}");
+            }
+            catch { }
 
             if (payload is ChatMessage direct)
                 return direct;
@@ -468,8 +553,14 @@ namespace AllesApp.Services.Supabase
                 if (prop != null)
                 {
                     var value = prop.GetValue(obj);
-                    if (value != null)
-                        return value;
+                    if (value != null) return value;
+                }
+
+                var field = type.GetField(name, BindingFlags.Public | BindingFlags.Instance | BindingFlags.IgnoreCase);
+                if (field != null)
+                {
+                    var value = field.GetValue(obj);
+                    if (value != null) return value;
                 }
             }
 
