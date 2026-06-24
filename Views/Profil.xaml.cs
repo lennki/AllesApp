@@ -7,4 +7,13 @@ public partial class Profil : ContentPage
 		InitializeComponent();
 		BindingContext = viewModel;
 	}
+
+	protected override async void OnAppearing()
+    {
+        base.OnAppearing();
+        if (BindingContext is ViewModels.ProfilViewModel viewModel)
+        {
+            await viewModel.InitializeAsync();
+        }
+    }
 }

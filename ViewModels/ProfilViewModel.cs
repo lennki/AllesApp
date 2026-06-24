@@ -199,6 +199,18 @@ namespace AllesApp.ViewModels
             InitializeDefaults();
         }
 
+        public async Task InitializeAsync()
+        {
+            if (_authService == null)
+            {
+                return;
+            }
+
+            var curId = await _authService.GetCurrentUserIdAsync();
+            UserId = curId;
+            await LoadAsync();
+        }
+
         private void InitializeDefaults()
         {
             IsOwnProfile = true;
@@ -209,15 +221,14 @@ namespace AllesApp.ViewModels
                 new ObservableCollection<FriendRequest>();
 
             // default sample values
-            Username = "maxmustermann";
-            DisplayName = "Max Mustermann";
-            Email = "max.mustermann@example.com";
-            AvatarUrl = "dotnet_bot.png";
-            Profilbild = "dotnet_bot.png";
-            Name = "Max Mustermann";
-            Beschreibung = "Hallo, ich bin ein begeisterter .NET MAUI Entwickler und liebe es, mobile Apps zu bauen.";
-            Standort = "München, Deutschland";
-            Geburtstag = new DateTime(1990,1,1);
+            Username = "";
+            DisplayName = "";
+            Email = "";
+            AvatarUrl = "";
+            Profilbild = "";
+            Name = "";
+            Beschreibung = "";
+            Standort = "";
 
             SaveCommand = new Command(async () => await SaveAsync(), () => CanSave);
             LoadCommand = new Command(async () => await LoadAsync());
@@ -321,25 +332,38 @@ namespace AllesApp.ViewModels
             });
 
             // If we have an auth service, try to load our own profile
-            if (_authService != null)
+            if (_authService == null || _profileService == null)
             {
-                Task.Run(async () => 
-                {
-                    try
-                    {
-                        var curId = await _authService.GetCurrentUserIdAsync();
-                        if (!string.IsNullOrWhiteSpace(curId) && Guid.TryParse(curId, out _))
-                        {
-                            UserId = curId;
-                            MainThread.BeginInvokeOnMainThread(async () => 
-                            {
-                                await LoadAsync();
-                            });
-                        }
-                    }
-                    catch (Exception) { /* ignore */ }
-                });
+                //Task.Run(async () => 
+                //{
+                //    try
+                //    {
+                //        var curId = await _authService.GetCurrentUserIdAsync();
+                //        if (!string.IsNullOrWhiteSpace(curId) && Guid.TryParse(curId, out _))
+                //        {
+                //            UserId = curId;
+                //            MainThread.BeginInvokeOnMainThread(async () => 
+                //            {
+                //                await LoadAsync();
+                //            });
+                //        }
+                //    }
+                //    catch (Exception) { /* ignore */ }
+                //});
+
+                return;
             }
+
+            //var curId = await _authService.GetCurrentUserIdAsync();
+            //if(!Guid.TryParse(curId, out var userId))
+            //{
+            //    return;
+            //}
+
+            //UserId = userId.ToString();
+            //IsOwnProfile = true;
+
+            //await LoadAsync();
         }
 
         private void UpdateCanSave()
@@ -351,31 +375,6 @@ namespace AllesApp.ViewModels
             }
             OnPropertyChanged(nameof(CanSave));
         }
-
-        //private async System.Threading.Tasks.Task LoadAllUsersAsync()
-        //{
-        //    if (_profileService == null)
-        //        return;
-
-        //    try
-        //    {
-        //        var users = await _profileService.GetAllAsync();
-
-        //        MainThread.BeginInvokeOnMainThread(() =>
-        //        {
-        //            AlleUser.Clear();
-        //            foreach (var user in users)
-        //            {
-        //                AlleUser.Add(user);
-        //            }
-        //        });
-        //    }
-        //    catch (Exception ex)
-        //    {
-        //        StatusMessage = "Fehler beim Laden der Benutzerliste: " + ex.Message;
-        //        StatusColor = "Red";
-        //    }
-        //}
         private async System.Threading.Tasks.Task SaveAsync()
         {
             if (_profileService == null)
@@ -457,52 +456,11 @@ namespace AllesApp.ViewModels
         {
             if (_profileService == null)
             {
-                await Application.Current.MainPage.DisplayAlert("Fehler", "Supabase service not available.", "OK");
                 return;
             }
 
-            // If we have an auth service, make sure we use the current user's ID to load if possible.
-            if (_profileService != null)
+            if (!Guid.TryParse(UserId, out var id))
             {
-                //System.Threading.Tasks.Task.Run(async () =>
-                //{
-                //    await LoadAllUsersAsync();
-                //});
-            }
-            // This overrides any local static ID for the signed-in user.
-            if(_authService == null || _profileService == null)
-            {
-                return;
-            }
-
-            var curId = await _authService.GetCurrentUserIdAsync();
-
-            if(!Guid.TryParse(curId, out var parsedId))
-            {
-                return;
-            }
-
-            UserId = UserId.ToString();
-            IsOwnProfile = true;
-
-            await LoadAsync();
-
-            //if (_authService != null && IsOwnProfile)
-            //{
-            //    try
-            //    {
-            //        var curId = await _authService.GetCurrentUserIdAsync();
-            //        if (!string.IsNullOrWhiteSpace(curId)/* && Guid.TryParse(curId, out _)*/)
-            //        {
-            //            UserId = curId;
-            //        }
-            //    }
-            //    catch { /* ignored */ }
-            //}
-
-            if (string.IsNullOrWhiteSpace(UserId) || !Guid.TryParse(UserId, out var id))
-            {
-                await Application.Current.MainPage.DisplayAlert("Fehler", "Bitte gültige User Id eingeben oder sich anmelden.", "OK");
                 return;
             }
 
@@ -585,7 +543,7 @@ namespace AllesApp.ViewModels
 
         private async Task LoadFriendsAsync()
         {
-            if (_friendService == null)
+            if (_friendService == null || _profileService == null)
                 return;
 
             Freunde.Clear();
@@ -595,17 +553,21 @@ namespace AllesApp.ViewModels
 
             Console.WriteLine("Alle Freunde geladen.");
 
-            var currentUserId =
-                Guid.Parse(UserId);
+            var currentUserId = Guid.Parse(UserId);
 
             foreach (var relation in allFriends)
             {
-                if (relation.UserId != currentUserId)
+                Guid otherUserId;
+
+                if(relation.UserId == currentUserId)
+                    otherUserId = relation.FriendId;
+                else if (relation.FriendId == currentUserId)
+                    otherUserId = relation.UserId;
+                else
                     continue;
 
                 var profile =
-                    await _profileService.GetAsync(
-                        relation.FriendId);
+                    await _profileService.GetAsync(otherUserId);
 
                 if (profile != null)
                     Freunde.Add(profile);
