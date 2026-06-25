@@ -11,8 +11,8 @@ namespace AllesApp.Services.Supabase
 
         public SupabaseClient(string url, string apiKey)
         {
-            BaseUrl = url.TrimEnd('/');
-            _http = new HttpClient { BaseAddress = new Uri(url) };
+            BaseUrl = url?.TrimEnd('/') ?? throw new ArgumentNullException(nameof(url));
+            _http = new HttpClient { BaseAddress = new Uri(BaseUrl) };
             // Set API key header for Supabase REST
             _http.DefaultRequestHeaders.Add("apikey", apiKey);
             // Ask PostgREST to return representations on write operations by default

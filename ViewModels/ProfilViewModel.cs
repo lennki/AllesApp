@@ -143,6 +143,17 @@ namespace AllesApp.ViewModels
 
         private string _statusMessage;
         private string _statusColor = "Black";
+        private string _originalUsername = string.Empty;
+        private string _originalDisplayName = string.Empty;
+        private string _originalEmail = string.Empty;
+        private string _originalAvatarUrl = string.Empty;
+        private string _originalProfilbild = string.Empty;
+        private string _originalName = string.Empty;
+        private string _originalBeschreibung = string.Empty;
+        private string _originalStandort = string.Empty;
+        private DateTime _originalGeburtstag;
+        private bool _originalIsLocalOnly;
+
         public string StatusMessage
         {
             get => _statusMessage;
@@ -250,7 +261,7 @@ namespace AllesApp.ViewModels
 
         private void InitializeDefaults()
         {
-            _suppressDirtyTracking = true;
+            //_suppressDirtyTracking = true;
             IsOwnProfile = true;
             Freunde = new ObservableCollection<UserProfile>();
             AlleUser = new ObservableCollection<UserProfile>();
@@ -267,6 +278,9 @@ namespace AllesApp.ViewModels
             Name = "";
             Beschreibung = "";
             Standort = "";
+            Geburtstag = DateTime.Today;
+            IsLocalOnly = false;
+            CaptureOriginalValues();
             HasUnsavedChanges = false;
             _suppressDirtyTracking = false;
 
@@ -499,6 +513,35 @@ namespace AllesApp.ViewModels
             }
             OnPropertyChanged(nameof(CanSave));
         }
+
+        private void CaptureOriginalValues()
+        {
+            _originalUsername = Username ?? string.Empty;
+            _originalDisplayName = DisplayName ?? string.Empty;
+            _originalEmail = Email ?? string.Empty;
+            _originalAvatarUrl = AvatarUrl ?? string.Empty;
+            _originalProfilbild = Profilbild ?? string.Empty;
+            _originalName = Name ?? string.Empty;
+            _originalBeschreibung = Beschreibung ?? string.Empty;
+            _originalStandort = Standort ?? string.Empty;
+            _originalGeburtstag = Geburtstag;
+            _originalIsLocalOnly = IsLocalOnly;
+        }
+
+        private void UpdateDirtyState()
+        {
+            HasUnsavedChanges =
+                !string.Equals(Username ?? string.Empty, _originalUsername, StringComparison.Ordinal) ||
+                !string.Equals(DisplayName ?? string.Empty, _originalDisplayName, StringComparison.Ordinal) ||
+                !string.Equals(Email ?? string.Empty, _originalEmail, StringComparison.Ordinal) ||
+                !string.Equals(AvatarUrl ?? string.Empty, _originalAvatarUrl, StringComparison.Ordinal) ||
+                !string.Equals(Profilbild ?? string.Empty, _originalProfilbild, StringComparison.Ordinal) ||
+                !string.Equals(Name ?? string.Empty, _originalName, StringComparison.Ordinal) ||
+                !string.Equals(Beschreibung ?? string.Empty, _originalBeschreibung, StringComparison.Ordinal) ||
+                !string.Equals(Standort ?? string.Empty, _originalStandort, StringComparison.Ordinal) ||
+                Geburtstag != _originalGeburtstag ||
+                IsLocalOnly != _originalIsLocalOnly;
+        }
         public async System.Threading.Tasks.Task<bool> SaveAsync()
         {
             if (_profileService == null)
@@ -563,6 +606,7 @@ namespace AllesApp.ViewModels
                 UserId = saved.UserId.ToString();
                 StatusMessage = "Profil gespeichert.";
                 StatusColor = "Green";
+                CaptureOriginalValues();
                 HasUnsavedChanges = false;
                 await LoadPotentialFriendsAsync();
                 return true;
@@ -619,6 +663,8 @@ namespace AllesApp.ViewModels
 
                 StatusMessage = string.Empty; // clear any previous message without showing 'Profil geladen'
                 StatusColor = "Green";
+                CaptureOriginalValues();
+                HasUnsavedChanges = false;
                 OnPropertyChanged(null);
                 UpdateCanSave();
 
@@ -652,7 +698,7 @@ namespace AllesApp.ViewModels
 
             if (!_suppressDirtyTracking)
             {
-                HasUnsavedChanges = true;
+                UpdateDirtyState();
             }
         }
 
