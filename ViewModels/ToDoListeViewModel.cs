@@ -59,14 +59,12 @@ namespace AllesApp.ViewModels
         }
 
         public ICommand LoadCommand { get; }
-        public ICommand AddCommand { get; }
-        public ICommand UpdateCommand { get; }
         public ICommand DeleteToDoCommand { get; }
         public ICommand DeleteListCommand { get; }
         public ICommand AddListCommand { get; }
         public ICommand AddToDoCommand { get; }
-        public ICommand OpenEditListCommand { get; }
-        public ICommand CancelEditListViewCommand { get; }
+        public ICommand OpenEditListViewCommand { get; }
+        public ICommand CloseEditListViewCommand { get; }
         public ICommand EditToDoInteractiveCommand { get; }
         public ICommand EditListInteractiveCommand { get; }
 
@@ -78,14 +76,12 @@ namespace AllesApp.ViewModels
             _auth = null;
 
             LoadCommand = new Command(async () => await Task.CompletedTask);
-            AddCommand = new Command<TaskItem>(async (t) => { await Task.CompletedTask; });
-            UpdateCommand = new Command<TaskItem>(async (t) => { await Task.CompletedTask; });
             DeleteToDoCommand = new Command<TaskItem>(async (t) => { await Task.CompletedTask; });
             DeleteListCommand = new Command<TaskItem>(async (t) => { await Task.CompletedTask; });
             AddListCommand = new Command(async () => { await Task.CompletedTask; });
             AddToDoCommand = new Command(async () => { await Task.CompletedTask; });
-            OpenEditListCommand = new Command(async () => { await Task.CompletedTask; });
-            CancelEditListViewCommand = new Command(async () => { await Task.CompletedTask; });
+            OpenEditListViewCommand = new Command(async () => { await Task.CompletedTask; });
+            CloseEditListViewCommand = new Command(async () => { await Task.CompletedTask; });
             EditToDoInteractiveCommand = new Command(async () => { await Task.CompletedTask; });
             EditListInteractiveCommand = new Command(async () => { await Task.CompletedTask; });
 
@@ -101,19 +97,6 @@ namespace AllesApp.ViewModels
             LoadCommand = new Command(async () => await LoadAsync());
             AddListCommand = new Command(async () => await AddListInteractiveAsync());
             AddToDoCommand = new Command(async () => await AddToDo());
-            
-
-            AddCommand = new Command<TaskItem>(async (t) =>
-            {
-                if (t == null) { Debug.WriteLine("[Debug] AddCommand invoked with null parameter"); return; }
-                await AddAsync(t);
-            });
-
-            UpdateCommand = new Command<TaskItem>(async (t) =>
-            {
-                if (t == null) { Debug.WriteLine("[Debug] UpdateCommand invoked with null parameter"); return; }
-                await UpdateAsync(t);
-            });
 
             DeleteToDoCommand = new Command<TaskItem>(async (t) =>
             {
@@ -127,13 +110,13 @@ namespace AllesApp.ViewModels
                 await DeleteListAsync(l);
             });
 
-            OpenEditListCommand = new Command(async () =>
+            OpenEditListViewCommand = new Command(async () =>
             {
-                await OpenEditListAsync();
+                await OpenEditListViewAsync();
                 IsEditPopupVisible = true;
             });
 
-            CancelEditListViewCommand =  new Command(async () =>
+            CloseEditListViewCommand =  new Command(async () =>
             {
                 IsEditPopupVisible = false;
             });
@@ -195,22 +178,6 @@ namespace AllesApp.ViewModels
                 Debug.WriteLine($"[Debug] Lists.Count={Lists.Count}");
                 if (SelectedList == null && Lists.Any()) SelectedList = Lists.First();
                 Debug.WriteLine($"[Debug] SelectedList={(SelectedList==null? "null": SelectedList.Name)}");
-
-                // Debug: falls keine Tasks geladen werden (z. B. weil kein Backend / kein SelectedList),
-                // erstelle temporär eine Testliste + ein Test-Task, nur zum Sichtbarkeits-Check.
-#if DEBUG
-                if (!Tasks.Any())
-                {
-                    // Entferne diesen Block wieder, wenn Anzeige bestätigt ist.
-                    var tmpList = new TaskList { Name = "DEBUG-Liste", UserId = Guid.NewGuid() };
-                    if (!Lists.Any(l => l.Name == tmpList.Name))
-                        Lists.Add(tmpList);
-
-                    SelectedList ??= Lists.First();
-                    Tasks.Add(new TaskItem { Title = "DEBUG: Test-Item 1", CreatedAt = DateTime.UtcNow, ListId = SelectedList.Id });
-                    Debug.WriteLine("[Debug] Added temporary test TaskItem to Tasks collection.");
-                }
-#endif
             }
             finally
             {
@@ -430,7 +397,7 @@ namespace AllesApp.ViewModels
                 await Application.Current.MainPage.DisplayAlert("Fehler", ex.Message, "OK");
             }
         }
-        private async Task OpenEditListAsync()
+        private async Task OpenEditListViewAsync()
         {
             EditableLists.Clear();
 
@@ -478,27 +445,6 @@ namespace AllesApp.ViewModels
             finally
             {
                 _itemsUpdating.Remove(item.Id);
-            }
-        }
-
-        private void SubscribeToTaskItem(TaskItem item)
-        {
-            if (item == null) return;
-            item.PropertyChanged += TaskItem_PropertyChanged;
-        }
-
-        private void UnsubscribeFromTaskItem(TaskItem item)
-        {
-            if (item == null) return;
-            try { item.PropertyChanged -= TaskItem_PropertyChanged; } catch { }
-        }
-
-        private void TaskItem_PropertyChanged(object sender, PropertyChangedEventArgs e)
-        {
-            if (sender is TaskItem ti && (e.PropertyName == nameof(TaskItem.IsCompleted) || e.PropertyName == nameof(TaskItem.Status)))
-            {
-                // fire-and-forget update; UpdateAsync handles reentrancy
-                _ = UpdateAsync(ti);
             }
         }
 
@@ -669,8 +615,6 @@ namespace AllesApp.ViewModels
             public bool IsBusy { get; set; }
 
             public ICommand LoadCommand => new Command(() => { });
-            public ICommand AddCommand => new Command(() => { });
-            public ICommand UpdateCommand => new Command<TaskItem>((t) => { });
             public ICommand DeleteCommand => new Command<TaskItem>((t) => { });
             public ICommand AddListCommand => new Command(() => { });
             public ICommand AddToDoCommand => new Command(() => { });

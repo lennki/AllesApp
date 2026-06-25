@@ -10,17 +10,6 @@ namespace AllesApp.ViewModels
 {
     public partial class MainPageViewModel : ObservableObject
     {
-        // MVVM-Command, das zur ToDo-Liste navigiert
-        [RelayCommand]
-        private async Task OpenToDoAsync()
-        {
-            await Shell.Current.GoToAsync("//ToDoListe");
-        }
 
-        [RelayCommand]
-        private async Task OpenCalendarAsync()
-        {
-            await Shell.Current.GoToAsync("//Kalender");
-        }
     }
 }

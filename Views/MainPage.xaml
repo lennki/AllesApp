@@ -33,17 +33,6 @@
                 Clicked="OnCounterClicked"
                 HorizontalOptions="Fill" />
 
-            <!-- MVVM-Button zum Navigieren zur ToDo-Liste -->
-            <Button
-                Text="ToDo-Liste"
-                Command="{Binding OpenToDoCommand}"
-                HorizontalOptions="Fill" />
-
-            <Button
-                Text="Kalender"
-                Command="{Binding OpenCalendarCommand}"
-                HorizontalOptions="Fill" />
-
         </VerticalStackLayout>
     </ScrollView>
 

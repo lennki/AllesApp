@@ -33,7 +33,7 @@
                     HeightRequest="36"
                     Margin="0,0,8,0"
                     VerticalOptions="Center"
-                    Command="{Binding BindingContext.OpenEditListCommand, Source={x:Reference ToDoPage}}" />
+                    Command="{Binding BindingContext.OpenEditListViewCommand, Source={x:Reference ToDoPage}}" />
             </Grid>
 
             <CollectionView Grid.Row="1" x:Name="TasksList" ItemsSource="{Binding Tasks}" SelectionMode="None">
@@ -128,7 +128,7 @@
 
                     <Grid ColumnDefinitions="Auto,*,Auto">
                         <Button Text="Abbrechen"   
-                                Command="{Binding BindingContext.CancelEditListViewCommand,
+                                Command="{Binding BindingContext.CloseEditListViewCommand,
                                                   Source={x:Reference ToDoPage}}"
                                                   Grid.Column="0" Margin="6,9,0,9" />
 
