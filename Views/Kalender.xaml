@@ -1,12 +1,248 @@
 <?xml version="1.0" encoding="utf-8" ?>
 <ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
              xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:viewmodels="clr-namespace:AllesApp.ViewModels"
+             xmlns:models="clr-namespace:AllesApp.Models"
+             x:DataType="viewmodels:KalenderViewModel"
              x:Class="AllesApp.Views.Kalender"
+             x:Name="KalenderPage"
              Title="Kalender">
-    <VerticalStackLayout>
-        <Label 
-            Text="Kalender - lennard müffelt"
-            VerticalOptions="Center" 
-            HorizontalOptions="Center" />
-    </VerticalStackLayout>
+
+    <ScrollView>
+        <VerticalStackLayout Padding="16"
+                             Spacing="12">
+
+            <Label Text="Kalender"
+                   FontSize="28"
+                   FontAttributes="Bold" />
+
+            <HorizontalStackLayout Spacing="8">
+                <Button Text="◀"
+                        Command="{Binding ChangeDateCommand}"
+                        CommandParameter="-1" />
+                <DatePicker Date="{Binding SelectedDate, Mode=TwoWay}" />
+                <Button Text="▶"
+                        Command="{Binding ChangeDateCommand}"
+                        CommandParameter="1" />
+            </HorizontalStackLayout>
+
+            <HorizontalStackLayout Spacing="8">
+                <Button Text="Heute"
+                        Command="{Binding GoToTodayCommand}" />
+                <Button Text="Woche"
+                        Command="{Binding LoadExpandedRangeCommand}" />
+                <Button Text="Hinzufügen"
+                        Command="{Binding ToggleNewEventFormCommand}" />
+            </HorizontalStackLayout>
+
+            <Frame Padding="12"
+                   IsVisible="{Binding IsNewEventFormVisible}">
+                <VerticalStackLayout Spacing="8">
+                    <Label Text="Neuen Eintrag hinzufügen"
+                           FontAttributes="Bold"
+                           FontSize="18" />
+
+                    <Entry Placeholder="Titel"
+                           Text="{Binding NewEventTitle, Mode=TwoWay}" />
+
+                    <Entry Placeholder="Beschreibung"
+                           Text="{Binding NewEventDescription, Mode=TwoWay}" />
+
+                    <Entry Placeholder="Ort"
+                           Text="{Binding NewEventLocation, Mode=TwoWay}" />
+
+                    <HorizontalStackLayout Spacing="12">
+                        <CheckBox IsChecked="{Binding NewEventAllDay, Mode=TwoWay}" />
+                        <Label Text="Ganztägig"
+                               VerticalOptions="Center" />
+                    </HorizontalStackLayout>
+
+                    <Label Text="Start" FontAttributes="Bold" />
+                    <VerticalStackLayout Spacing="6">
+                        <DatePicker Date="{Binding NewEventStartDate, Mode=TwoWay}" />
+
+                        <TimePicker Time="{Binding NewEventStartTime, Mode=TwoWay}">
+                            <TimePicker.Triggers>
+                                <DataTrigger TargetType="TimePicker"
+                                             Binding="{Binding NewEventAllDay}"
+                                             Value="True">
+                                    <Setter Property="IsVisible" Value="False" />
+                                </DataTrigger>
+                            </TimePicker.Triggers>
+                        </TimePicker>
+                    </VerticalStackLayout>
+
+                    <Label Text="Ende" FontAttributes="Bold" />
+                    <VerticalStackLayout Spacing="6">
+                        <DatePicker Date="{Binding NewEventEndDate, Mode=TwoWay}"
+                                    MinimumDate="{Binding NewEventStartDate}" />
+
+                        <TimePicker Time="{Binding NewEventEndTime, Mode=TwoWay}">
+                            <TimePicker.Triggers>
+                                <DataTrigger TargetType="TimePicker"
+                                             Binding="{Binding NewEventAllDay}"
+                                             Value="True">
+                                    <Setter Property="IsVisible" Value="False" />
+                                </DataTrigger>
+                            </TimePicker.Triggers>
+                        </TimePicker>
+                    </VerticalStackLayout>
+
+                    <Button Text="Eintrag speichern"
+                            Command="{Binding CreateNewEventCommand}" />
+                </VerticalStackLayout>
+            </Frame>
+
+            <ActivityIndicator IsRunning="{Binding IsLoading}"
+                               IsVisible="{Binding IsLoading}"
+                               HorizontalOptions="Center" />
+
+            <CollectionView ItemsSource="{Binding Events}"
+                            SelectedItem="{Binding SelectedEvent, Mode=TwoWay}">
+                <CollectionView.ItemTemplate>
+                    <DataTemplate x:DataType="models:CalendarEvent">
+                        <Frame Margin="0,0,0,10"
+                               Padding="12">
+                            <VerticalStackLayout Spacing="4">
+                                <Label Text="{Binding Title}"
+                                       FontAttributes="Bold"
+                                       FontSize="18" />
+                                <Label Text="{Binding Description}" />
+
+                                <Label Text="{Binding StartDate, StringFormat='Start: {0:dd.MM.yyyy HH:mm}'}">
+                                    <Label.Triggers>
+                                        <DataTrigger TargetType="Label"
+                                                     Binding="{Binding AllDay}"
+                                                     Value="True">
+                                            <Setter Property="IsVisible" Value="False" />
+                                        </DataTrigger>
+                                    </Label.Triggers>
+                                </Label>
+
+                                <Label Text="{Binding StartDate, StringFormat='Start: {0:dd.MM.yyyy}'}"
+                                       IsVisible="False">
+                                    <Label.Triggers>
+                                        <DataTrigger TargetType="Label"
+                                                     Binding="{Binding AllDay}"
+                                                     Value="True">
+                                            <Setter Property="IsVisible" Value="True" />
+                                        </DataTrigger>
+                                    </Label.Triggers>
+                                </Label>
+
+                                <Label Text="{Binding EndDate, StringFormat='Ende: {0:dd.MM.yyyy HH:mm}'}">
+                                    <Label.Triggers>
+                                        <DataTrigger TargetType="Label"
+                                                     Binding="{Binding AllDay}"
+                                                     Value="True">
+                                            <Setter Property="IsVisible" Value="False" />
+                                        </DataTrigger>
+                                    </Label.Triggers>
+                                </Label>
+
+                                <Label Text="{Binding EndDate, StringFormat='Ende: {0:dd.MM.yyyy}'}"
+                                       IsVisible="False">
+                                    <Label.Triggers>
+                                        <DataTrigger TargetType="Label"
+                                                     Binding="{Binding AllDay}"
+                                                     Value="True">
+                                            <Setter Property="IsVisible" Value="True" />
+                                        </DataTrigger>
+                                    </Label.Triggers>
+                                </Label>
+
+                                <Label Text="{Binding Location, StringFormat='Ort: {0}'}" />
+                              
+
+                                <Button Text="Bearbeiten"
+                                        
+                                        
+                                        Command="{Binding Source={x:Reference KalenderPage}, Path=BindingContext.OpenEditEventCommand}"
+                                        CommandParameter="{Binding .}" />
+                            </VerticalStackLayout>
+                        </Frame>
+                    </DataTemplate>
+                </CollectionView.ItemTemplate>
+            </CollectionView>
+
+            <!-- Bearbeitungs-Dialog -->
+            <Frame Padding="12"
+                   IsVisible="{Binding IsEditEventFormVisible}"
+>
+                <VerticalStackLayout Spacing="8">
+                    <Label Text="Eintrag bearbeiten"
+                           FontAttributes="Bold"
+                           FontSize="18" />
+
+                    <Entry Placeholder="Titel"
+                           Text="{Binding EditEventTitle, Mode=TwoWay}" />
+
+                    <Entry Placeholder="Beschreibung"
+                           Text="{Binding EditEventDescription, Mode=TwoWay}" />
+
+                    <Entry Placeholder="Ort"
+                           Text="{Binding EditEventLocation, Mode=TwoWay}" />
+
+                    <HorizontalStackLayout Spacing="12">
+                        <CheckBox IsChecked="{Binding EditEventAllDay, Mode=TwoWay}" />
+                        <Label Text="Ganztägig"
+                               VerticalOptions="Center" />
+                    </HorizontalStackLayout>
+
+                    <Label Text="Start" FontAttributes="Bold" />
+                    <VerticalStackLayout Spacing="6">
+                        <DatePicker Date="{Binding EditEventStartDate, Mode=TwoWay}" />
+
+                        <TimePicker Time="{Binding EditEventStartTime, Mode=TwoWay}">
+                            <TimePicker.Triggers>
+                                <DataTrigger TargetType="TimePicker"
+                                             Binding="{Binding EditEventAllDay}"
+                                             Value="True">
+                                    <Setter Property="IsVisible" Value="False" />
+                                </DataTrigger>
+                            </TimePicker.Triggers>
+                        </TimePicker>
+                    </VerticalStackLayout>
+
+                    <Label Text="Ende" FontAttributes="Bold" />
+                    <VerticalStackLayout Spacing="6">
+                        <DatePicker Date="{Binding EditEventEndDate, Mode=TwoWay}"
+                                    MinimumDate="{Binding EditEventStartDate}" />
+
+                        <TimePicker Time="{Binding EditEventEndTime, Mode=TwoWay}">
+                            <TimePicker.Triggers>
+                                <DataTrigger TargetType="TimePicker"
+                                             Binding="{Binding EditEventAllDay}"
+                                             Value="True">
+                                    <Setter Property="IsVisible" Value="False" />
+                                </DataTrigger>
+                            </TimePicker.Triggers>
+                        </TimePicker>
+                    </VerticalStackLayout>
+
+                    <HorizontalStackLayout Spacing="8">
+                        <Button Text="Speichern"
+                                BackgroundColor="Green"
+                                TextColor="White"
+                                Command="{Binding SaveEditEventCommand}"
+                                HorizontalOptions="FillAndExpand" />
+                        <Button Text="Abbrechen"
+                                BackgroundColor="Gray"
+                                TextColor="White"
+                                Command="{Binding CancelEditEventCommand}"
+                                HorizontalOptions="FillAndExpand" />
+                    </HorizontalStackLayout>
+
+                    <Button Text="Löschen"
+                            BackgroundColor="DarkRed"
+                            TextColor="White"
+                            Command="{Binding DeleteSelectedEditEventCommand}" />
+                </VerticalStackLayout>
+            </Frame>
+
+            <Label Text="{Binding ErrorMessage}"
+                   TextColor="Red" />
+
+        </VerticalStackLayout>
+    </ScrollView>
 </ContentPage>
