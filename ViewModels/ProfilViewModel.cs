@@ -6,6 +6,7 @@ using System.Net.Http;
 using System.IO;
 using System.Runtime.CompilerServices;
 using System.Windows.Input;
+using Microsoft.Maui.ApplicationModel;
 using Microsoft.Maui.Controls;
 using Microsoft.Maui.Storage;
 using AllesApp.Models;
@@ -24,6 +25,7 @@ namespace AllesApp.ViewModels
 
         // local UI-backed fields (keep existing design bindings)
         private string _profilbild;
+        private ImageSource _profilbildSource;
         private string _name;
         private string _beschreibung;
         private string _standort;
@@ -103,6 +105,12 @@ namespace AllesApp.ViewModels
         {
             get => _profilbild;
             set { SetField(ref _profilbild, value); }
+        }
+
+        public ImageSource ProfilbildSource
+        {
+            get => _profilbildSource;
+            set { SetField(ref _profilbildSource, value); }
         }
 
         public string Name
@@ -275,6 +283,7 @@ namespace AllesApp.ViewModels
             Email = "";
             AvatarUrl = "";
             Profilbild = "";
+            ProfilbildSource = null;
             Name = "";
             Beschreibung = "";
             Standort = "";
@@ -299,7 +308,7 @@ namespace AllesApp.ViewModels
                 vm.Name = freund.DisplayName ?? string.Empty;
                 vm.Username = freund.Username ?? string.Empty;
                 vm.Email = freund.Email ?? string.Empty;
-                vm.Profilbild = freund.AvatarUrl ?? string.Empty;
+                vm.Profilbild = BuildAvatarDisplayUrl(freund.AvatarUrl);
 
                 await vm.LoadAsync();
 
@@ -444,30 +453,69 @@ namespace AllesApp.ViewModels
             if (!Guid.TryParse(UserId, out var userId))
                 return;
 
-            var fileName = $"{userId:N}_{Guid.NewGuid():N}{Path.GetExtension(file.FileName)}";
-            var publicUrl = await UploadAvatarAsync(file, fileName);
-            if (string.IsNullOrWhiteSpace(publicUrl))
-                return;
-
-            Profilbild = publicUrl;
-            AvatarUrl = publicUrl;
-
-            var model = new UserProfile
+            await MainThread.InvokeOnMainThreadAsync(() => IsBusy = true);
+            try
             {
-                UserId = userId,
-                Username = Username,
-                DisplayName = DisplayName,
-                Email = Email,
-                AvatarUrl = publicUrl,
-                Bio = Beschreibung,
-                Location = Standort,
-                Birthday = Geburtstag,
-                IsLocalOnly = IsLocalOnly
-            };
+                if (!string.IsNullOrWhiteSpace(file.FullPath))
+                {
+                    await MainThread.InvokeOnMainThreadAsync(() =>
+                    {
+                        Profilbild = file.FullPath;
+                        ProfilbildSource = new FileImageSource { File = file.FullPath };
+                    });
+                }
 
-            await _profileService.UpdateAsync(userId, model);
-            StatusMessage = "Profilbild aktualisiert.";
-            StatusColor = "Green";
+                var fileName = $"{userId:N}_{Guid.NewGuid():N}{Path.GetExtension(file.FileName)}";
+                var publicUrl = await UploadAvatarAsync(file, fileName);
+                if (string.IsNullOrWhiteSpace(publicUrl))
+                {
+                    await MainThread.InvokeOnMainThreadAsync(() =>
+                    {
+                        StatusMessage = "Profilbild konnte nicht hochgeladen werden.";
+                        StatusColor = "Red";
+                    });
+                    return;
+                }
+
+                var model = new UserProfile
+                {
+                    UserId = userId,
+                    Username = Username,
+                    DisplayName = DisplayName,
+                    Email = Email,
+                    AvatarUrl = publicUrl,
+                    Bio = Beschreibung,
+                    Location = Standort,
+                    Birthday = Geburtstag,
+                    IsLocalOnly = IsLocalOnly
+                };
+
+                await _profileService.UpdateAsync(userId, model);
+
+                await MainThread.InvokeOnMainThreadAsync(() =>
+                {
+                    AvatarUrl = publicUrl;
+                    Profilbild = BuildAvatarDisplayUrl(publicUrl);
+                    ProfilbildSource = BuildAvatarDisplayImageSource(publicUrl);
+                    OnPropertyChanged(nameof(ProfilbildSource));
+                    CaptureOriginalValues();
+                    HasUnsavedChanges = false;
+                    StatusMessage = "Profilbild aktualisiert.";
+                    StatusColor = "Green";
+                });
+            }
+            catch (Exception ex)
+            {
+                await MainThread.InvokeOnMainThreadAsync(() =>
+                {
+                    StatusMessage = "Fehler beim Aktualisieren des Profilbilds: " + ex.Message;
+                    StatusColor = "Red";
+                });
+            }
+            finally
+            {
+                await MainThread.InvokeOnMainThreadAsync(() => IsBusy = false);
+            }
         }
 
         private async Task<string?> UploadAvatarAsync(FileResult file, string fileName)
@@ -475,21 +523,80 @@ namespace AllesApp.ViewModels
             if (_supabaseClient == null)
                 return null;
 
+            var token = _authService == null ? null : await _authService.GetAccessTokenAsync();
+            if (string.IsNullOrWhiteSpace(token))
+            {
+                throw new InvalidOperationException("Kein Supabase-Login-Token verfügbar. Bitte erneut anmelden.");
+            }
+
             await using var stream = await file.OpenReadAsync();
             using var memory = new MemoryStream();
             await stream.CopyToAsync(memory);
 
+            var request = new HttpRequestMessage(HttpMethod.Post, $"/storage/v1/object/avatars/{Uri.EscapeDataString(fileName)}");
+            request.Headers.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", token);
             var content = new ByteArrayContent(memory.ToArray());
-            var contentType = file.ContentType ?? "application/octet-stream";
-            content.Headers.ContentType = System.Net.Http.Headers.MediaTypeHeaderValue.Parse(contentType);
+            content.Headers.ContentType = new System.Net.Http.Headers.MediaTypeHeaderValue(GetAvatarContentType(file));
+            request.Content = content;
+            request.Headers.TryAddWithoutValidation("x-upsert", "true");
+            request.Headers.Accept.Add(new System.Net.Http.Headers.MediaTypeWithQualityHeaderValue("application/json"));
 
-            var response = await _supabaseClient.Http.PostAsync($"/storage/v1/object/avatars/{fileName}", content);
+            var response = await _supabaseClient.Http.SendAsync(request);
+            var responseBody = await response.Content.ReadAsStringAsync();
             if (!response.IsSuccessStatusCode)
+            {
+                throw new InvalidOperationException(string.IsNullOrWhiteSpace(responseBody)
+                    ? $"Supabase storage upload failed {response.StatusCode}"
+                    : $"Supabase storage upload failed {response.StatusCode}: {responseBody}");
+            }
+
+            return $"{_supabaseClient.BaseUrl}/storage/v1/object/public/avatars/{Uri.EscapeDataString(fileName)}";
+        }
+
+        private static string GetAvatarContentType(FileResult file)
+        {
+            if (!string.IsNullOrWhiteSpace(file.ContentType))
+            {
+                return file.ContentType;
+            }
+
+            return Path.GetExtension(file.FileName).ToLowerInvariant() switch
+            {
+                ".jpg" or ".jpeg" => "image/jpeg",
+                ".png" => "image/png",
+                ".gif" => "image/gif",
+                ".webp" => "image/webp",
+                ".bmp" => "image/bmp",
+                ".heic" => "image/heic",
+                ".heif" => "image/heif",
+                _ => "application/octet-stream"
+            };
+        }
+
+        private static string BuildAvatarDisplayUrl(string? avatarUrl)
+        {
+            if (string.IsNullOrWhiteSpace(avatarUrl))
+            {
+                return string.Empty;
+            }
+
+            var separator = avatarUrl.Contains('?') ? "&" : "?";
+            return $"{avatarUrl}{separator}v={DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()}";
+        }
+
+        private static ImageSource? BuildAvatarDisplayImageSource(string? avatarUrl)
+        {
+            if (string.IsNullOrWhiteSpace(avatarUrl))
             {
                 return null;
             }
 
-            return $"{_supabaseClient.BaseUrl}/storage/v1/object/public/avatars/{fileName}";
+            return new UriImageSource
+            {
+                Uri = new Uri(BuildAvatarDisplayUrl(avatarUrl)),
+                CachingEnabled = false,
+                CacheValidity = TimeSpan.Zero
+            };
         }
 
         private SupabaseClient? GetSupabaseClient()
@@ -582,7 +689,9 @@ namespace AllesApp.ViewModels
                 Username = username,
                 DisplayName = displayName,
                 Email = Email.Trim(),
-                AvatarUrl = string.IsNullOrWhiteSpace(Profilbild) ? null : Profilbild.Trim(), // Match UI binding to DB model
+                AvatarUrl = string.IsNullOrWhiteSpace(AvatarUrl)
+                    ? (string.IsNullOrWhiteSpace(Profilbild) ? null : Profilbild.Trim())
+                    : AvatarUrl.Trim(), // Match UI binding to DB model
                 Bio = Beschreibung?.Trim(),
                 Location = Standort?.Trim(),
                 Birthday = Geburtstag,
@@ -656,7 +765,9 @@ namespace AllesApp.ViewModels
 
                 // Bind mapped properties that match the UI Fields
                 Name = loaded.DisplayName ?? string.Empty;
-                Profilbild = loaded.AvatarUrl ?? string.Empty;
+                Profilbild = BuildAvatarDisplayUrl(loaded.AvatarUrl);
+                ProfilbildSource = BuildAvatarDisplayImageSource(loaded.AvatarUrl);
+                OnPropertyChanged(nameof(ProfilbildSource));
                 Beschreibung = loaded.Bio ?? string.Empty;
                 Standort = loaded.Location ?? string.Empty;
                 Geburtstag = loaded.Birthday ?? DateTime.Today;

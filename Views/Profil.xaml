@@ -38,7 +38,7 @@
                     <Border.GestureRecognizers>
                         <TapGestureRecognizer Command="{Binding ProfilbildAendernCommand}" />
                     </Border.GestureRecognizers>
-                    <Image Source="{Binding Profilbild}" 
+                    <Image Source="{Binding ProfilbildSource}" 
                            Aspect="AspectFit" 
                            HeightRequest="160" 
                            WidthRequest="160" />
