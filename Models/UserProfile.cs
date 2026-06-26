@@ -24,6 +24,15 @@ namespace AllesApp.Models
         [JsonPropertyName("is_local_only")]
         public bool IsLocalOnly { get; set; }
 
+        [JsonPropertyName("bio")]
+        public string? Bio { get; set; }
+
+        [JsonPropertyName("birthday")]
+        public DateTime? Birthday { get; set; }
+
+        [JsonPropertyName("location")]
+        public string? Location { get; set; }
+
         [JsonPropertyName("created_at")]
         [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
         public DateTime? CreatedAt { get; set; }

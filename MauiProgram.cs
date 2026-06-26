@@ -4,6 +4,7 @@ using System.Text.Json;
 using AllesApp.Services;
 using AllesApp.ViewModels;
 using AllesApp.Views;
+using AllesApp.Services.Supabase;
 
 namespace AllesApp;
 
@@ -41,6 +42,10 @@ public static class MauiProgram
 
         // Dienste registrieren
         builder.Services.AddSingleton<ILoginService, LoginService>();
+        builder.Services.AddSingleton<SupabaseUserProfileService>();
+        builder.Services.AddSingleton<SupabaseFriendRequestService>();
+        builder.Services.AddSingleton<SupabaseFriendService>();
+        builder.Services.AddSingleton<SupabaseAuthService>();
 
         // AI services (Google Gemini scaffold)
         // Read API key and model from configuration (appsettings.json or environment)
@@ -65,6 +70,15 @@ public static class MauiProgram
         builder.Services.AddTransient<KarteViewModel>();
         builder.Services.AddTransient<Karte>();
         builder.Services.AddSingleton<AppShellViewModel>();
+        builder.Services.AddTransient<Profil>();
+        builder.Services.AddTransient<ProfilViewModel>(sp =>
+        {
+            var profilService = sp.GetRequiredService<SupabaseUserProfileService>();
+            var authService = sp.GetRequiredService<SupabaseAuthService>();
+            var friendRequestService = sp.GetRequiredService<SupabaseFriendRequestService>();
+            var friendService = sp.GetRequiredService<SupabaseFriendService>();
+            return new ProfilViewModel(profilService, authService, friendRequestService, friendService);
+        });
 
         // CalendarService: optional das Supabase-Repository injizieren (wenn konfiguriert)
         builder.Services.AddSingleton(sp => new AllesApp.Services.Calendar.CalendarService(
@@ -88,14 +102,6 @@ public static class MauiProgram
 
         // AI Chat ViewModel (from stashed changes)
         builder.Services.AddTransient<AllesApp.ViewModels.AIChatViewModel>();
-
-        // Register ProfilViewModel so DI can inject SupabaseUserProfileService when available
-        builder.Services.AddTransient<AllesApp.ViewModels.ProfilViewModel>(sp =>
-        {
-            var svc = sp.GetService<Services.Supabase.SupabaseUserProfileService>();
-            var auth = sp.GetService<Services.Supabase.SupabaseAuthService>();
-            return new AllesApp.ViewModels.ProfilViewModel(svc, auth);
-        });
 
         // Supabase settings from environment variables (or set them in platform-specific code)
         var supabaseUrl = Environment.GetEnvironmentVariable("SUPABASE_URL");

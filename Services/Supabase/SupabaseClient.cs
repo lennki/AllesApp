@@ -7,12 +7,13 @@ namespace AllesApp.Services.Supabase
     public class SupabaseClient
     {
         private readonly HttpClient _http;
+        public string BaseUrl { get; }
 
         public SupabaseClient(string url, string apiKey)
         {
-            // Entferne abschließende Slashes, damit /rest/v1 nicht doppelt vorkommt
-            var baseUrl = url?.TrimEnd('/') ?? throw new ArgumentNullException(nameof(url));
-            _http = new HttpClient { BaseAddress = new Uri(baseUrl) };
+            BaseUrl = url?.TrimEnd('/') ?? throw new ArgumentNullException(nameof(url));
+            _http = new HttpClient { BaseAddress = new Uri(BaseUrl) };
+            // Set API key header for Supabase REST
             _http.DefaultRequestHeaders.Add("apikey", apiKey);
             _http.DefaultRequestHeaders.Add("Prefer", "return=representation");
         }

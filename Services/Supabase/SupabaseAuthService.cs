@@ -83,6 +83,18 @@ namespace AllesApp.Services.Supabase
             if (auth != null) _client.SetAuthToken(auth.AccessToken);
             return auth;
         }
+        public async Task<string?> GetAccessTokenAsync()
+        {
+            try
+            {
+                return await Microsoft.Maui.Storage.SecureStorage.GetAsync(AccessTokenKey);
+            }
+            catch
+            {
+                return null;
+            }
+        }
+
         // Returns the current authenticated user's id (sub) by calling /auth/v1/user
         public async Task<string?> GetCurrentUserIdAsync()
         {
