@@ -8,6 +8,7 @@ using Microsoft.Maui.Controls;
 using Microsoft.Maui.ApplicationModel;
 using System.Text.Json;
 using System.Text;
+using System.Linq;
 using AllesApp.Models;
 
 namespace AllesApp.ViewModels
@@ -69,7 +70,35 @@ namespace AllesApp.ViewModels
             var text = MessageText.Trim();
             MessageText = string.Empty;
 
-            // add user message
+            // Build a prompt that includes the current user input and the last 6 previous messages
+            var previousMessages = new List<ChatBubble>();
+            var startIndex = Math.Max(0, Messages.Count - 6);
+            for (int i = startIndex; i < Messages.Count; i++)
+            {
+                previousMessages.Add(Messages[i]);
+            }
+
+            string systemPrompt = $"Du bist ein KI-Assitent in der 'Alles App', zur Verwaltung von Kalendereinträgen, To-Do - Listen, Maps und Chats mit Freunden. " +
+                $"Antworte primär zu diesen Funktionen und verweise ggf. auf die App-Funktionen, wenn eine Frage außerhalb dieser Bereiche liegt.\n" +
+                $"Berücksichtige dabei den bisherigen Chatverlauf.";
+
+            var sb = new StringBuilder();
+
+            sb.Append(systemPrompt);
+            sb.AppendLine();
+
+            sb.AppendLine("Chatverlauf:");
+            foreach (var m in previousMessages)
+            {
+                var sender = m.IsMine ? "User" : "KI";
+                sb.AppendLine($"{sender}: {m.Text}");
+            }
+            sb.AppendLine();
+
+            sb.AppendLine("Aktuelle Nutzereingabe:");
+            sb.AppendLine(text);
+
+            // add user message to UI
             var userMsg = new ChatBubble { Text = text, IsMine = true, SentAt = DateTime.Now };
             Messages.Add(userMsg);
 
@@ -86,7 +115,7 @@ namespace AllesApp.ViewModels
                     return;
                 }
 
-                var req = new Services.AI.Models.AiRequest { Prompt = text };
+                var req = new Services.AI.Models.AiRequest { Prompt = sb.ToString() };
                 var aiResp = await _aiService.GetResponseAsync(req);
 
                 if (aiResp?.ToolCall != null && _toolRunner != null)
