@@ -66,7 +66,9 @@ public static class MauiProgram
                 geminiSettings));
 
         // Tool runner for structured tool-calls from AI
-        builder.Services.AddSingleton<Services.Tools.IToolRunner, Services.Tools.SimpleToolRunner>();
+        builder.Services.AddSingleton<Services.Tools.IToolRunner, Services.Tools.CalenderTools>();
+        // Also register the concrete CalenderTools so ctor DI resolves ILogger and CalendarService
+        builder.Services.AddSingleton<Services.Tools.CalenderTools>();
 
         builder.Services.AddTransient<LoginViewModel>();
         builder.Services.AddTransient<Login>();

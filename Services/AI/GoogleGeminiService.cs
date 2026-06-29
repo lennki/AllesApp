@@ -5,6 +5,7 @@ using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
 using AllesApp.Services.AI.Models;
+using System.IO;
 
 namespace AllesApp.Services.AI
 {
@@ -83,9 +84,51 @@ namespace AllesApp.Services.AI
             // First attempt: common v1beta2 generateText shape
             var url = $"{_settings.Endpoint}/{_settings.Model}:generateText";
 
-            var payload = new {
-                prompt = new { text = request.Prompt }
-            };
+            // lade Funktionsschema (unterstützt Objekt oder Array; unterstützt auch wrapper { "function": { ... } })
+            var calenderFunctionsFile = Path.Combine(AppContext.BaseDirectory, "AddCalenderEvent.json");
+            JsonElement? functionElement = null;
+            JsonElement? functionArray = null;
+
+            if (File.Exists(calenderFunctionsFile))
+            {
+                var functionsJson = File.ReadAllText(calenderFunctionsFile);
+                using var funcDoc = JsonDocument.Parse(functionsJson);
+                var root = funcDoc.RootElement;
+
+                // Falls Datei { "function": { ... } }
+                if (root.ValueKind == JsonValueKind.Object && root.TryGetProperty("function", out var inner))
+                {
+                    functionElement = inner.Clone();
+                }
+                // Falls Datei direkt ein Funktions-Objekt { "name": "...", "parameters": {...} }
+                else if (root.ValueKind == JsonValueKind.Object && root.TryGetProperty("name", out _))
+                {
+                    functionElement = root.Clone();
+                }
+                // Falls Datei ein Array [ {...}, {...} ]
+                else if (root.ValueKind == JsonValueKind.Array)
+                {
+                    functionArray = root.Clone();
+                }
+            }
+
+            // Baue Payload sauber: entweder functions = [obj] oder functions = array oder gar kein functions-Feld
+            object payload;
+            var promptPart = new { prompt = new { text = request.Prompt } };
+
+            if (functionArray.HasValue)
+            {
+                payload = new { prompt = new { text = request.Prompt }, functions = functionArray.Value };
+            }
+            else if (functionElement.HasValue)
+            {
+                // Einzelnes Funktions-Objekt als Array übergeben
+                payload = new { prompt = new { text = request.Prompt }, functions = new[] { functionElement.Value } };
+            }
+            else
+            {
+                payload = promptPart;
+            }
 
             using var httpRequest = new HttpRequestMessage(HttpMethod.Post, url)
             {
