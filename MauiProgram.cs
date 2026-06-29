@@ -38,16 +38,15 @@ public static class MauiProgram
             sp.GetService<Services.Supabase.SupabaseRepository<AllesApp.Models.ChatMessage>>()
         ));
         builder.Services.AddSingleton<Services.Supabase.SupabaseFriendService>();
-        builder.Services.AddSingleton<Services.Supabase.SupabaseRealtimeChatService>();
 
         builder.Services.AddTransient<AllesApp.ViewModels.ChatViewModel>(sp =>
         {
             var svc = sp.GetRequiredService<AllesApp.Services.Chat.ChatService>();
             var auth = sp.GetService<Services.Supabase.SupabaseAuthService>();
             var friends = sp.GetService<Services.Supabase.SupabaseFriendService>();
-            var realtime = sp.GetService<Services.Supabase.SupabaseRealtimeChatService>();
-            return new AllesApp.ViewModels.ChatViewModel(svc, auth, friends, realtime);
+            return new AllesApp.ViewModels.ChatViewModel(svc, auth, friends);
         });
+
         builder.Services.AddTransient<AllesApp.Views.Chat>();
 
         builder.Services.AddTransient<AllesApp.ViewModels.ProfilViewModel>(sp =>
@@ -67,20 +66,6 @@ public static class MauiProgram
 
             builder.Services.AddSingleton(supaSettings);
             builder.Services.AddSingleton(supaClient);
-
-            builder.Services.AddSingleton<global::Supabase.Client>(sp =>
-            {
-                var settings = sp.GetRequiredService<Services.Supabase.SupabaseSettings>();
-
-                // Supabase Optionen konfigurieren (z.B. AutoRefreshToken etc.)
-                var options = new global::Supabase.SupabaseOptions
-                {
-                    AutoRefreshToken = true,
-                    AutoConnectRealtime = true // Wichtig für Realtime!
-                };
-
-                return new global::Supabase.Client(settings.Url, settings.ApiKey, options);
-            });
             builder.Services.AddSingleton<Services.Supabase.SupabaseAuthService>();
 
             builder.Services.AddSingleton(sp => new Services.Supabase.SupabaseRepository<AllesApp.Models.TaskItem>(supaClient, "tasks"));
@@ -89,7 +74,6 @@ public static class MauiProgram
             builder.Services.AddSingleton(sp => new Services.Supabase.SupabaseRepository<AllesApp.Models.FileResource>(supaClient, "files"));
 
             builder.Services.AddSingleton<Services.Supabase.SupabaseUserProfileService>(sp => new Services.Supabase.SupabaseUserProfileService(supaClient));
-            builder.Services.AddSingleton<Services.Supabase.SupabaseRealtimeChatService>();
         }
 
 #if DEBUG

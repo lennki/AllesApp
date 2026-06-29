@@ -4,6 +4,7 @@ using System.Collections.ObjectModel;
 using System.ComponentModel;
 using System.Linq;
 using System.Runtime.CompilerServices;
+using System.Threading;
 using System.Threading.Tasks;
 using System.Windows.Input;
 using Microsoft.Maui.ApplicationModel;
@@ -16,10 +17,15 @@ namespace AllesApp.ViewModels
 {
     public class ChatViewModel : INotifyPropertyChanged
     {
+        private static readonly TimeSpan PollInterval = TimeSpan.FromSeconds(3);
+
         private readonly ChatService _chatService;
         private readonly SupabaseAuthService? _authService;
         private readonly SupabaseFriendService? _friendService;
-        private readonly SupabaseRealtimeChatService? _realtimeService;
+
+        private readonly SemaphoreSlim _reloadGate = new(1, 1);
+        private CancellationTokenSource? _pollingCts;
+        private Task? _pollingTask;
 
         public ObservableCollection<UIChatBubble> Messages { get; } = new();
         public ObservableCollection<FriendChoice> AvailableFriends { get; } = new();
@@ -66,48 +72,20 @@ namespace AllesApp.ViewModels
         }
 
         public string SelectedFriendLabel =>
-            SelectedFriend == null
-                ? "Kein Freund ausgewählt"
-                : $"Ausgewählt: {SelectedFriend.DisplayText}";
+    SelectedFriend == null
+        ? "Keinen Freund ausgewählt"
+        : $"Ausgewählt: {SelectedFriend.DisplayText}";
 
         public ICommand SendCommand { get; }
 
         public ChatViewModel(
             ChatService chatService,
             SupabaseAuthService? authService = null,
-            SupabaseFriendService? friendService = null,
-            SupabaseRealtimeChatService? realtimeService = null)
+            SupabaseFriendService? friendService = null)
         {
             _chatService = chatService ?? throw new ArgumentNullException(nameof(chatService));
             _authService = authService;
             _friendService = friendService;
-            _realtimeService = realtimeService;
-
-            if (_realtimeService != null)
-            {
-                _realtimeService.MessageReceived += (_, msg) =>
-                {
-                    if (msg == null) return;
-
-                    var isCurrentConversation =
-                        (_myUserId != Guid.Empty && _recipientUserId != Guid.Empty) &&
-                        (
-                            (msg.SenderId == _myUserId && msg.RecipientUserId == _recipientUserId) ||
-                            (msg.SenderId == _recipientUserId && msg.RecipientUserId == _myUserId)
-                        );
-
-                    if (!isCurrentConversation)
-                        return;
-
-                    MainThread.BeginInvokeOnMainThread(() =>
-                    {
-                        if (!Messages.Any(x => x.MessageId == msg.Id))
-                        {
-                            Messages.Add(MapToBubble(msg));
-                        }
-                    });
-                };
-            }
 
             SendCommand = new Command(async () => await SendAsync(), () => CanSend);
             _ = InitializeAsync();
@@ -160,14 +138,13 @@ namespace AllesApp.ViewModels
                         AvailableFriends.Add(new FriendChoice
                         {
                             UserId = friend.UserId,
-                            DisplayText = $"{displayName} ({friend.UserId})"
+                            DisplayText = string.IsNullOrWhiteSpace(displayName)
+                                ? "Unbekannter Freund"
+                                : displayName
                         });
                     }
 
-                    if (SelectedFriend == null && AvailableFriends.Count > 0)
-                    {
-                        SelectedFriend = AvailableFriends[0];
-                    }
+                    
 
                     OnPropertyChanged(nameof(SelectedFriendLabel));
                 });
@@ -198,22 +175,77 @@ namespace AllesApp.ViewModels
             OnPropertyChanged(nameof(SelectedFriendLabel));
             UpdateCanSend();
 
-            if (_realtimeService != null && _myUserId != Guid.Empty && _recipientUserId != Guid.Empty)
+            if (_myUserId != Guid.Empty && _recipientUserId != Guid.Empty)
             {
-                await _realtimeService.SubscribeAsync(_myUserId, _recipientUserId);
+                await StartPollingAsync();
+                await ReloadAsync();
             }
+        }
+
+        public async Task StartPollingAsync()
+        {
+            if (_myUserId == Guid.Empty || _recipientUserId == Guid.Empty)
+                return;
+
+            if (_pollingTask != null && !_pollingTask.IsCompleted)
+                return;
+
+            _pollingCts = new CancellationTokenSource();
+            var token = _pollingCts.Token;
+
+            _pollingTask = Task.Run(async () =>
+            {
+                try
+                {
+                    using var timer = new PeriodicTimer(PollInterval);
+
+                    while (!token.IsCancellationRequested && await timer.WaitForNextTickAsync(token))
+                    {
+                        await ReloadAsync();
+                    }
+                }
+                catch (OperationCanceledException)
+                {
+                }
+            }, token);
 
             await ReloadAsync();
         }
 
-        public async Task StopRealtimeAsync()
+        public async Task StopPollingAsync()
         {
-            if (_realtimeService != null)
+            var cts = _pollingCts;
+            var pollingTask = _pollingTask;
+
+            _pollingCts = null;
+            _pollingTask = null;
+
+            if (cts == null)
+                return;
+
+            try
             {
-                await _realtimeService.UnsubscribeAsync();
+                cts.Cancel();
+            }
+            catch
+            {
+            }
+
+            cts.Dispose();
+
+            if (pollingTask != null)
+            {
+                try
+                {
+                    await pollingTask;
+                }
+                catch (OperationCanceledException)
+                {
+                }
             }
         }
 
+        public Task StopRealtimeAsync() => StopPollingAsync();
         private async Task ReloadAsync()
         {
             if (_myUserId == Guid.Empty || _recipientUserId == Guid.Empty)
@@ -222,22 +254,55 @@ namespace AllesApp.ViewModels
                 return;
             }
 
+            if (!await _reloadGate.WaitAsync(0))
+                return;
+
             try
             {
                 var msgs = await _chatService.GetConversationAsync(_myUserId, _recipientUserId);
+                var snapshot = msgs.Select(MapToBubble).ToList();
 
                 MainThread.BeginInvokeOnMainThread(() =>
                 {
-                    Messages.Clear();
-                    foreach (var m in msgs)
-                    {
-                        Messages.Add(MapToBubble(m));
-                    }
+                    ApplyConversationSnapshot(snapshot);
                 });
             }
             catch
             {
             }
+            finally
+            {
+                _reloadGate.Release();
+            }
+        }
+
+        private void ApplyConversationSnapshot(IReadOnlyList<UIChatBubble> snapshot)
+        {
+            if (Messages.Count == 0)
+            {
+                foreach (var item in snapshot)
+                    Messages.Add(item);
+
+                return;
+            }
+
+            var commonPrefix = 0;
+            while (
+                commonPrefix < Messages.Count &&
+                commonPrefix < snapshot.Count &&
+                Messages[commonPrefix].MessageId == snapshot[commonPrefix].MessageId)
+            {
+                commonPrefix++;
+            }
+
+            if (commonPrefix == Messages.Count && commonPrefix == snapshot.Count)
+                return;
+
+            while (Messages.Count > commonPrefix)
+                Messages.RemoveAt(Messages.Count - 1);
+
+            for (var i = commonPrefix; i < snapshot.Count; i++)
+                Messages.Add(snapshot[i]);
         }
 
         private UIChatBubble MapToBubble(ChatMessage m)

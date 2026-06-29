@@ -16,6 +16,16 @@ public partial class Chat : ContentPage
         BindingContext = viewModel;
     }
 
+    protected override async void OnAppearing()
+    {
+        base.OnAppearing();
+
+        if (BindingContext is ViewModels.ChatViewModel vm)
+        {
+            await vm.StartPollingAsync();
+        }
+    }
+
     protected override async void OnDisappearing()
     {
         if (BindingContext is ViewModels.ChatViewModel vm)
