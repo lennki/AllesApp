@@ -14,6 +14,14 @@ namespace AllesApp.Services.Tools
         {
             if (request == null) throw new ArgumentNullException(nameof(request));
 
+            if (request.Tool == "add_calendar_event" || request.Tool == "open_file")
+            {
+                // For safety, we don't implement these tools in the simple runner.
+                // In a real implementation, you would add proper validation and security checks here.
+                // where should this be implemented? In the main app or in the AI service? For now, we just return a not implemented message.
+                return Task.FromResult(new ToolResult { Success = false, Output = $"{request.Tool} not implemented for safety in simple runner" });
+            }
+            ")
             return request.Tool switch
             {
                 "echo" => Task.FromResult(new ToolResult { Success = true, Output = request.Input ?? string.Empty }),
