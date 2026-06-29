@@ -121,7 +121,11 @@ namespace AllesApp.ViewModels
                 if (aiResp?.ToolCall != null && _toolRunner != null)
                 {
                     // execute requested tool and append its output
-                    var toolReq = new Services.Tools.ToolCallRequest { Tool = aiResp.ToolCall.Tool, Input = aiResp.ToolCall.Input };
+                    var toolReq = new Services.Tools.ToolCallRequest 
+                    { 
+                        Tool = aiResp.ToolCall.Tool,
+                        Input = aiResp.ToolCall.Input 
+                    };
                     var toolRes = await _toolRunner.ExecuteAsync(toolReq);
 
                     var replyText = ExtractReplyText(aiResp.Text);
