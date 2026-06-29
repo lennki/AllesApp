@@ -62,7 +62,9 @@ public static class MauiProgram
         builder.Services.AddSingleton<Services.AI.IAIService>(sp => new Services.AI.GoogleGeminiService(sp.GetRequiredService<System.Net.Http.HttpClient>(), geminiSettings));
 
         // Tool runner for structured tool-calls from AI
-        builder.Services.AddSingleton<Services.Tools.IToolRunner, Services.Tools.SimpleToolRunner>();
+        builder.Services.AddSingleton<Services.Tools.IToolRunner, Services.Tools.CalenderTools>();
+        // Also register the concrete CalenderTools so ctor DI resolves ILogger and CalendarService
+        builder.Services.AddSingleton<Services.Tools.CalenderTools>();
 
         // Views und ViewModels registrieren
         builder.Services.AddTransient<LoginViewModel>();

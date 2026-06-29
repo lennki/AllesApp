@@ -63,6 +63,12 @@ namespace AllesApp.ViewModels
             OnPropertyChanged(nameof(CanSend));
         }
 
+        public async Task AddCalenderEvent()
+        {
+            var json = File.ReadAllText("AddCalenderEvent");
+            using var doc = JsonDocument.Parse(json);
+        }
+
         private async Task SendAsync()
         {
             if (string.IsNullOrWhiteSpace(MessageText)) return;
