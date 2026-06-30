@@ -90,6 +90,7 @@ namespace AllesApp.Services.Tools
 
                 var created = await _calendar.CreateEventAsync(evt);
 
+                //Hier noch eine user freundliche antwort usw hinzufügen, z.B. "Termin erstellt: 'Meeting' am 2024-06-15 09:00 (ID: 12345)"
                 return new ToolResult
                 {
                     Success = true,
