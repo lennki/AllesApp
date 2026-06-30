@@ -10,6 +10,7 @@ using System.Text.Json;
 using System.Text;
 using System.Linq;
 using AllesApp.Models;
+using System.Diagnostics;
 
 namespace AllesApp.ViewModels
 {
@@ -45,6 +46,8 @@ namespace AllesApp.ViewModels
         {
             _aiService = aiService;
             _toolRunner = toolRunner;
+            Debug.WriteLine(aiService.GetType().FullName);
+            Debug.WriteLine(toolRunner.GetType().FullName);
 
             // sample starting messages
             Messages.Add(new ChatBubble { Text = "Willkommen im KI-Chat! Frag mich etwas.", IsMine = false, SentAt = DateTime.Now });

@@ -6,6 +6,7 @@ using AllesApp.ViewModels;
 using AllesApp.Views;
 using AllesApp.Services.Supabase;
 
+
 namespace AllesApp;
 
 public static class MauiProgram

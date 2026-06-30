@@ -18,6 +18,7 @@ namespace AllesApp.Services.AI
     {
         private readonly HttpClient _http;
         private readonly GoogleGeminiSettings _settings;
+        
 
         public GoogleGeminiService(HttpClient http, GoogleGeminiSettings settings)
         {
@@ -79,33 +80,22 @@ namespace AllesApp.Services.AI
             }
 
             var calenderFunctionsFile = Path.Combine(AppContext.BaseDirectory, "AddCalenderEvent.json");
-            JsonElement? functionElement = null;
             JsonElement? functionArray = null;
-            
+
+            Debug.WriteLine(calenderFunctionsFile);
+            Debug.WriteLine(File.Exists(calenderFunctionsFile));
 
             if (File.Exists(calenderFunctionsFile))
             {
                 var functionsJson = File.ReadAllText(calenderFunctionsFile);
+                
                 using var funcDoc = JsonDocument.Parse(functionsJson);
                 var root = funcDoc.RootElement;
+                root.TryGetProperty("functionDeclarations", out var fd);
 
-                // Falls Datei { "function": { ... } }
-                if (root.ValueKind == JsonValueKind.Object && root.TryGetProperty("function", out var inner))
-                {
-                    functionElement = inner.Clone();
-                }
-                // Falls Datei direkt ein Funktions-Objekt { "name": "...", "parameters": {...} }
-                else if (root.ValueKind == JsonValueKind.Object && root.TryGetProperty("name", out _))
-                {
-                    functionElement = root.Clone();
-                }
-                // Falls Datei ein Array [ {...}, {...} ]
-                else if (root.ValueKind == JsonValueKind.Array)
-                {
-                    functionArray = root.Clone();
-                }
+                functionArray = fd.Clone();
+                Debug.WriteLine(fd.GetRawText());
             }
-
 
             var flashModel = "gemini-2.5-flash";
             var flashUrl = $"https://generativelanguage.googleapis.com/v1beta/models/{flashModel}:generateContent";
@@ -119,9 +109,18 @@ namespace AllesApp.Services.AI
                 },
                 tools = new[]
                 {
-                    new { functionDeclarations = ""}
+                    new { functionDeclarations = functionArray }
                 }
             };
+
+            var json = JsonSerializer.Serialize(
+                flashBody,
+                new JsonSerializerOptions
+                {
+                    WriteIndented = true
+                });
+
+            Debug.WriteLine(json);
 
             var resp = await _http.PostAsJsonAsync(flashUrl, flashBody, cancellationToken).ConfigureAwait(false);
             if (!resp.IsSuccessStatusCode)
@@ -132,14 +131,13 @@ namespace AllesApp.Services.AI
             }
             
             var doc = JsonDocument.Parse(await resp.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false));
-            // Try to find a reasonable text field in the response
+
             if (doc.RootElement.TryGetProperty("candidates", out var cand) && cand.ValueKind == JsonValueKind.Array && cand.GetArrayLength() > 0)
             {
                 var first = cand[0];
 
                 if (first.TryGetProperty("content", out var content) && content.TryGetProperty("parts", out var parts) && parts.ValueKind == JsonValueKind.Array) 
                 {
-                    // assemble textual parts
                     var sb = new System.Text.StringBuilder();
                     foreach (var part in parts.EnumerateArray())
                     {
@@ -156,19 +154,21 @@ namespace AllesApp.Services.AI
                             if (fc.TryGetProperty("args", out var args))
                                 functionArgs = args.Clone();
 
+                            Debug.WriteLine(sb.ToString());
                             Debug.WriteLine($"Function: {functionName}");
                             Debug.WriteLine($"Args: {functionArgs}");
 
-                            // Hier würdest du später deinen Dispatcher aufrufen
-                            // await _toolDispatcher.ExecuteAsync(functionName, functionArgs);
+                            ToolCall tool = new ToolCall
+                            {
+                                Tool = functionName,
+                                Input = functionArgs.GetRawText()
+                            };
+                            return new AiResponse { Text = sb.ToString(), ToolCall = tool };
                         }
                     }
                     return new AiResponse { Text = sb.ToString() };
-                    
                 }
             }
-
-            // fallback: return raw json
             return new AiResponse { Text = doc.RootElement.ToString() };
         }
     }
