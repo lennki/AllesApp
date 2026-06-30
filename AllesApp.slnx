@@ -1,4 +1,3 @@
 <Solution>
-  <Project Path="AllesApp.Core/AllesApp.Core.csproj" />
   <Project Path="AllesApp.csproj" />
 </Solution>

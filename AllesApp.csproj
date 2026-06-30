@@ -1,4 +1,4 @@
-﻿<Project Sdk="Microsoft.NET.Sdk">
+<Project Sdk="Microsoft.NET.Sdk">
 
 	<PropertyGroup>
 		<TargetFrameworks>net10.0-android</TargetFrameworks>
@@ -67,11 +67,9 @@
 
 	<!-- Ensure local configuration is copied to output for runtime read (ignored by git) -->
 	<ItemGroup>
-		<None Include="AllesApp.Core\AllesApp.Core.csproj" />
 		<None Include="appsettings.json">
 			<CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
 		</None>
-		<None Include="Tests\AllesApp.UnitTests\AllesApp.UnitTests.csproj" />
 	</ItemGroup>
 
 	<ItemGroup>
