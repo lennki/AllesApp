@@ -178,7 +178,7 @@ namespace AllesApp.ViewModels
             ResetNewEventDefaults(SelectedDate);
 
             // Subscribe auf EventCreated, um UI automatisch zu aktualisieren
-            _calendarService.EventCreated += CalendarService_EventCreated;
+            //_calendarService.EventCreated += CalendarService_EventCreated;
 
             _ = LoadEventsForSelectedDateAsync();
         }

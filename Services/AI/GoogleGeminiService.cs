@@ -6,6 +6,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using AllesApp.Services.AI.Models;
 using System.IO;
+using System.Diagnostics;
 
 namespace AllesApp.Services.AI
 {
@@ -77,17 +78,10 @@ namespace AllesApp.Services.AI
                 };
             }
 
-            // Build a request payload for Google Generative Language API (example). The exact shape
-            // depends on the model/version. This method is intentionally conservative: it sends a generic
-            // POST to {Endpoint}/{Model}:generateText and returns first textual response.
-
-            // First attempt: common v1beta2 generateText shape
-            var url = $"{_settings.Endpoint}/{_settings.Model}:generateText";
-
-            // lade Funktionsschema (unterstützt Objekt oder Array; unterstützt auch wrapper { "function": { ... } })
             var calenderFunctionsFile = Path.Combine(AppContext.BaseDirectory, "AddCalenderEvent.json");
             JsonElement? functionElement = null;
             JsonElement? functionArray = null;
+            
 
             if (File.Exists(calenderFunctionsFile))
             {
@@ -112,142 +106,65 @@ namespace AllesApp.Services.AI
                 }
             }
 
-            // Baue Payload sauber: entweder functions = [obj] oder functions = array oder gar kein functions-Feld
-            object payload;
-            var promptPart = new { prompt = new { text = request.Prompt } };
 
-            if (functionArray.HasValue)
-            {
-                payload = new { prompt = new { text = request.Prompt }, functions = functionArray.Value };
-            }
-            else if (functionElement.HasValue)
-            {
-                // Einzelnes Funktions-Objekt als Array übergeben
-                payload = new { prompt = new { text = request.Prompt }, functions = new[] { functionElement.Value } };
-            }
-            else
-            {
-                payload = promptPart;
-            }
+            var flashModel = "gemini-2.5-flash";
+            var flashUrl = $"https://generativelanguage.googleapis.com/v1beta/models/{flashModel}:generateContent";
+            if (!string.IsNullOrWhiteSpace(_settings.ApiKey)) flashUrl += $"?key={_settings.ApiKey}";
 
-            using var httpRequest = new HttpRequestMessage(HttpMethod.Post, url)
+            var flashBody = new
             {
-                Content = JsonContent.Create(payload, options: new JsonSerializerOptions { PropertyNamingPolicy = JsonNamingPolicy.CamelCase })
+                contents = new[]
+                {
+                    new { parts = new[] { new { text = request.Prompt } } }
+                },
+                tools = new[]
+                {
+                    new { functionDeclarations = ""}
+                }
             };
-            // Prefer API key as header when available
-            if (!string.IsNullOrWhiteSpace(_settings.ApiKey))
-                httpRequest.Headers.Add("X-Goog-Api-Key", _settings.ApiKey);
 
-            var resp = await _http.SendAsync(httpRequest, cancellationToken).ConfigureAwait(false);
-
-            // If the first endpoint returned 404 (model not found / endpoint mismatch), try an alternative
-            if (resp.StatusCode == System.Net.HttpStatusCode.NotFound)
-            {
-                try
-                {
-                    // Some examples use v1beta and a :generateContent endpoint with a different payload shape.
-                    // Try that variant using API key as query parameter (some endpoints accept either header or key query).
-                    var altUrl = $"https://generativelanguage.googleapis.com/v1beta/models/{_settings.Model}:generateContent";
-                    if (!string.IsNullOrWhiteSpace(_settings.ApiKey)) altUrl += $"?key={_settings.ApiKey}";
-
-                    var altBody = new
-                    {
-                        contents = new[]
-                        {
-                            new
-                            {
-                                parts = new[] { new { text = request.Prompt } }
-                            }
-                        }
-                    };
-
-                    var altResp = await _http.PostAsJsonAsync(altUrl, altBody, cancellationToken).ConfigureAwait(false);
-                    if (!altResp.IsSuccessStatusCode)
-                    {
-                        var err = await altResp.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false);
-                        // If alt also fails, try the v1beta gemini-2.5-flash generateContent endpoint as requested
-                        try
-                        {
-                            var flashModel = "gemini-2.5-flash";
-                            var flashUrl = $"https://generativelanguage.googleapis.com/v1beta/models/{flashModel}:generateContent";
-                            if (!string.IsNullOrWhiteSpace(_settings.ApiKey)) flashUrl += $"?key={_settings.ApiKey}";
-
-                            var flashBody = new
-                            {
-                                contents = new[]
-                                {
-                                    new { parts = new[] { new { text = request.Prompt } } }
-                                }
-                            };
-
-                            var flashResp = await _http.PostAsJsonAsync(flashUrl, flashBody, cancellationToken).ConfigureAwait(false);
-                            if (!flashResp.IsSuccessStatusCode)
-                            {
-                                var ferr = await flashResp.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false);
-                                var models = await ListModelsAsync(cancellationToken).ConfigureAwait(false);
-                                return new AiResponse { Text = "[Gemini flash error] " + flashResp.StatusCode + ": " + ferr + "\nAlt error: " + err + "\nAvailable models: " + models };
-                            }
-
-                            var flashJson = await flashResp.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false);
-                            try
-                            {
-                                var docFlash = JsonDocument.Parse(flashJson);
-                                return new AiResponse { Text = docFlash.RootElement.ToString() };
-                            }
-                            catch
-                            {
-                                return new AiResponse { Text = flashJson };
-                            }
-                        }
-                        catch (Exception ex2)
-                        {
-                            var models = await ListModelsAsync(cancellationToken).ConfigureAwait(false);
-                            return new AiResponse { Text = "[Gemini alt error] " + altResp.StatusCode + ": " + err + "\nFlash attempt exception: " + ex2.Message + "\nAvailable models: " + models };
-                        }
-                    }
-
-                    var altJson = await altResp.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false);
-                    try
-                    {
-                        var docAlt = JsonDocument.Parse(altJson);
-                        return new AiResponse { Text = docAlt.RootElement.ToString() };
-                    }
-                    catch
-                    {
-                        return new AiResponse { Text = altJson };
-                    }
-                }
-                catch (Exception ex)
-                {
-                    var models = await ListModelsAsync(cancellationToken).ConfigureAwait(false);
-                    return new AiResponse { Text = "[Gemini alt exception] " + ex.Message + "\nAvailable models: " + models };
-                }
-            }
-
+            var resp = await _http.PostAsJsonAsync(flashUrl, flashBody, cancellationToken).ConfigureAwait(false);
             if (!resp.IsSuccessStatusCode)
             {
-                var err = await resp.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false);
-                return new AiResponse { Text = "[Gemini error] " + resp.StatusCode + ": " + err };
+                var ferr = await resp.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false);
+                var models = await ListModelsAsync(cancellationToken).ConfigureAwait(false);
+                return new AiResponse { Text = "[Gemini flash error] " + resp.StatusCode + ": " + ferr + "\nAvailable models: " + models };
             }
-
+            
             var doc = JsonDocument.Parse(await resp.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false));
             // Try to find a reasonable text field in the response
             if (doc.RootElement.TryGetProperty("candidates", out var cand) && cand.ValueKind == JsonValueKind.Array && cand.GetArrayLength() > 0)
             {
                 var first = cand[0];
-                if (first.TryGetProperty("output", out var output) && output.ValueKind == JsonValueKind.String)
-                {
-                    return new AiResponse { Text = output.GetString() };
-                }
-                if (first.TryGetProperty("content", out var content) && content.ValueKind == JsonValueKind.Array)
+
+                if (first.TryGetProperty("content", out var content) && content.TryGetProperty("parts", out var parts) && parts.ValueKind == JsonValueKind.Array) 
                 {
                     // assemble textual parts
                     var sb = new System.Text.StringBuilder();
-                    foreach (var part in content.EnumerateArray())
+                    foreach (var part in parts.EnumerateArray())
                     {
                         if (part.TryGetProperty("text", out var t)) sb.Append(t.GetString());
+
+                        if (part.TryGetProperty("functionCall", out var fc))
+                        {
+                            string? functionName = null;
+                            JsonElement functionArgs = default;
+
+                            if (fc.TryGetProperty("name", out var name))
+                                functionName = name.GetString();
+
+                            if (fc.TryGetProperty("args", out var args))
+                                functionArgs = args.Clone();
+
+                            Debug.WriteLine($"Function: {functionName}");
+                            Debug.WriteLine($"Args: {functionArgs}");
+
+                            // Hier würdest du später deinen Dispatcher aufrufen
+                            // await _toolDispatcher.ExecuteAsync(functionName, functionArgs);
+                        }
                     }
                     return new AiResponse { Text = sb.ToString() };
+                    
                 }
             }
 
