@@ -1,49 +1,50 @@
 {
-  "type": "function",
-  "function": {
-    "name": "add_calendar_event",
-    "description": "Fügt einen neuen Kalendertermin hinzu. Der Benutzer kann einen Termin mit Name und Datum angeben. Optional können weitere Details wie Uhrzeit, Beschreibung, Ort und Erinnerung angegeben werden.",
-    "parameters": {
-      "type": "object",
-      "properties": {
-        "title": {
-          "type": "string",
-          "description": "Der Name/Titel des Termins (Pflichtfeld)"
+  "functionDeclarations": [
+    {
+      "name": "add_calendar_event",
+      "description": "Fügt einen neuen Kalendertermin hinzu. Der Benutzer kann einen Termin mit Name und Datum angeben. Optional können weitere Details wie Uhrzeit, Beschreibung, Ort und Erinnerung angegeben werden.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "title": {
+            "type": "string",
+            "description": "Der Name/Titel des Termins (Pflichtfeld)"
+          },
+          "date": {
+            "type": "string",
+            "description": "Das Datum des Termins im Format YYYY-MM-DD (Pflichtfeld). Beispiel: 2026-01-15"
+          },
+          "startTime": {
+            "type": "string",
+            "description": "Die Startzeit im Format HH:mm (24-Stunden-Format). Beispiel: 14:30. Optional."
+          },
+          "endTime": {
+            "type": "string",
+            "description": "Die Endzeit im Format HH:mm (24-Stunden-Format). Beispiel: 15:00. Optional."
+          },
+          "allDay": {
+            "type": "boolean",
+            "description": "Ob es sich um einen ganztägigen Termin handelt (Standard: false). Optional."
+          },
+          "description": {
+            "type": "string",
+            "description": "Eine Beschreibung oder Notizen zum Termin. Optional."
+          },
+          "location": {
+            "type": "string",
+            "description": "Der Ort des Termins. Optional."
+          },
+          "reminderMinutes": {
+            "type": "integer",
+            "description": "Erinnere mich X Minuten vor dem Termin. Beispiel: 15 (für 15 Minuten vorher). Optional."
+          },
+          "color": {
+            "type": "string",
+            "description": "Die Farbe des Termins. Beispiel: red, blue, green. Optional."
+          }
         },
-        "date": {
-          "type": "string",
-          "description": "Das Datum des Termins im Format YYYY-MM-DD (Pflichtfeld). Beispiel: 2026-01-15"
-        },
-        "startTime": {
-          "type": "string",
-          "description": "Die Startzeit im Format HH:mm (24-Stunden-Format). Beispiel: 14:30. Optional."
-        },
-        "endTime": {
-          "type": "string",
-          "description": "Die Endzeit im Format HH:mm (24-Stunden-Format). Beispiel: 15:00. Optional."
-        },
-        "allDay": {
-          "type": "boolean",
-          "description": "Ob es sich um einen ganztägigen Termin handelt (Standard: false). Optional."
-        },
-        "description": {
-          "type": "string",
-          "description": "Eine Beschreibung oder Notizen zum Termin. Optional."
-        },
-        "location": {
-          "type": "string",
-          "description": "Der Ort des Termins. Optional."
-        },
-        "reminderMinutes": {
-          "type": "integer",
-          "description": "Erinnere mich X Minuten vor dem Termin. Beispiel: 15 (für 15 Minuten vorher). Optional."
-        },
-        "color": {
-          "type": "string",
-          "description": "Die Farbe des Termins. Beispiel: red, blue, green. Optional."
-        }
-      },
-      "required": ["title", "date"]
+        "required": [ "title", "date" ]
+      }
     }
-  }
+  ]
 }
