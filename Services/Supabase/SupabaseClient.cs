@@ -7,6 +7,7 @@ namespace AllesApp.Services.Supabase
     public class SupabaseClient
     {
         private readonly HttpClient _http;
+        public string BaseUrl { get; }
 
         public string Url { get; }
         public string ApiKey { get; }

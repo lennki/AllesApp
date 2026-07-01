@@ -103,6 +103,7 @@
                     PlaceholderColor="{AppThemeBinding Light={StaticResource Gray500},
                                                        Dark={StaticResource Gray300}}"
                     Text="{Binding MessageText}"
+                    TextChanged="MessageEntry_TextChanged"
                     TextColor="{AppThemeBinding Light={StaticResource Black},
                                                 Dark={StaticResource White}}" />
             </Frame>

@@ -6,7 +6,9 @@ public partial class AIChat : ContentPage
 	{
 		InitializeComponent();
 
-		var vm = new ViewModels.AIChatViewModel();
+		// Try to resolve ViewModel from MAUI DI container; fall back to parameterless ctor for design-time
+		var services = Application.Current?.Handler?.MauiContext?.Services;
+		var vm = services?.GetService(typeof(ViewModels.AIChatViewModel)) as ViewModels.AIChatViewModel ?? new ViewModels.AIChatViewModel();
 		BindingContext = vm;
 
 		// scroll to newest message when added
@@ -22,5 +24,32 @@ public partial class AIChat : ContentPage
 				catch { }
 			}
 		};
+	}
+
+	private bool _suppressTextChanged;
+
+	private void MessageEntry_TextChanged(object sender, TextChangedEventArgs e)
+	{
+		if (_suppressTextChanged) return;
+
+		// If the user pressed Enter, the Editor will contain a trailing newline. Send the message.
+		var newText = e.NewTextValue ?? string.Empty;
+		if (newText.EndsWith("\n") || newText.EndsWith("\r\n"))
+		{
+			var trimmed = newText.TrimEnd('\r', '\n');
+
+			if (BindingContext is ViewModels.AIChatViewModel vm)
+			{
+				vm.MessageText = trimmed;
+				if (vm.SendCommand?.CanExecute(null) ?? false)
+				{
+					_suppressTextChanged = true;
+					// clear editor text immediately to avoid showing newline
+					MessageEntry.Text = string.Empty;
+					vm.SendCommand.Execute(null);
+					_suppressTextChanged = false;
+				}
+			}
+		}
 	}
 }

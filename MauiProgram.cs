@@ -1,7 +1,10 @@
 ﻿using Microsoft.Extensions.Logging;
+using System.IO;
+using System.Text.Json;
 using AllesApp.Services;
 using AllesApp.ViewModels;
 using AllesApp.Views;
+using AllesApp.Services.Supabase;
 
 namespace AllesApp;
 
@@ -10,6 +13,24 @@ public static class MauiProgram
     public static MauiApp CreateMauiApp()
     {
         var builder = MauiApp.CreateBuilder();
+        // Try loading optional local configuration from appsettings.json (not committed)
+        // Note: AddJsonFile extension may not be available on all platforms; read manually instead.
+        string _localGeminiKey = null;
+        string _localGeminiModel = null;
+        try
+        {
+            if (File.Exists("appsettings.json"))
+            {
+                var json = File.ReadAllText("appsettings.json");
+                using var doc = JsonDocument.Parse(json);
+                if (doc.RootElement.TryGetProperty("GoogleGemini", out var g))
+                {
+                    if (g.TryGetProperty("ApiKey", out var k)) _localGeminiKey = k.GetString();
+                    if (g.TryGetProperty("Model", out var m)) _localGeminiModel = m.GetString();
+                }
+            }
+        }
+        catch { }
         builder
             .UseMauiApp<App>()
             .UseMauiMaps()
@@ -20,12 +41,42 @@ public static class MauiProgram
             });
 
         builder.Services.AddSingleton<ILoginService, LoginService>();
+        builder.Services.AddSingleton<SupabaseUserProfileService>();
+        builder.Services.AddSingleton<SupabaseFriendRequestService>();
+        builder.Services.AddSingleton<SupabaseFriendService>();
+        builder.Services.AddSingleton<SupabaseAuthService>();
+
+        // AI services (Google Gemini scaffold)
+        // Read API key and model from configuration (appsettings.json or environment)
+        var geminiModel = _localGeminiModel ?? Environment.GetEnvironmentVariable("GOOGLE_GEMINI_MODEL") ?? "gemini-lite";
+        var geminiKey = _localGeminiKey ?? Environment.GetEnvironmentVariable("GOOGLE_API_KEY");
+        var geminiSettings = new Services.AI.GoogleGeminiSettings
+        {
+            ApiKey = geminiKey,
+            Model = geminiModel
+        };
+        builder.Services.AddSingleton(geminiSettings);
+        // Ensure HttpClient is available and register GoogleGeminiService as the IAIService implementation
+        builder.Services.AddSingleton<System.Net.Http.HttpClient>();
+        builder.Services.AddSingleton<Services.AI.IAIService>(sp => new Services.AI.GoogleGeminiService(sp.GetRequiredService<System.Net.Http.HttpClient>(), geminiSettings));
+
+        // Tool runner for structured tool-calls from AI
+        builder.Services.AddSingleton<Services.Tools.IToolRunner, Services.Tools.SimpleToolRunner>();
 
         builder.Services.AddTransient<LoginViewModel>();
         builder.Services.AddTransient<Login>();
         builder.Services.AddTransient<KarteViewModel>();
         builder.Services.AddTransient<Karte>();
         builder.Services.AddSingleton<AppShellViewModel>();
+        builder.Services.AddTransient<Profil>();
+        builder.Services.AddTransient<ProfilViewModel>(sp =>
+        {
+            var profilService = sp.GetRequiredService<SupabaseUserProfileService>();
+            var authService = sp.GetRequiredService<SupabaseAuthService>();
+            var friendRequestService = sp.GetRequiredService<SupabaseFriendRequestService>();
+            var friendService = sp.GetRequiredService<SupabaseFriendService>();
+            return new ProfilViewModel(profilService, authService, friendRequestService, friendService);
+        });
 
         builder.Services.AddSingleton(sp => new AllesApp.Services.Calendar.CalendarService(
             sp.GetService<Services.Supabase.SupabaseRepository<AllesApp.Models.EventItem>>()
