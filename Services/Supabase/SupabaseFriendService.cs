@@ -1,69 +1,58 @@
-﻿using AllesApp.Models;
-using AllesApp.Services;
-using System;
+﻿using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.Linq;
-using System.Text;
+using System.Threading.Tasks;
+using AllesApp.Models;
 
 namespace AllesApp.Services.Supabase
 {
-    public class SupabaseFriendService : IFriendService
+    public class SupabaseFriendService
     {
-        private readonly SupabaseRepository<Friend> _repo;
+        private readonly SupabaseRepository<FriendLink> _friendsRepo;
+        private readonly SupabaseUserProfileService _profileService;
 
-        public SupabaseFriendService(
-            SupabaseClient client)
+        public SupabaseFriendService(SupabaseClient client)
         {
-            _repo =
-                new SupabaseRepository<Friend>(
-                    client,
-                    "friends",
-                    "id");
+            _friendsRepo = new SupabaseRepository<FriendLink>(client, "friends");
+            _profileService = new SupabaseUserProfileService(client);
         }
 
-        public Task<IEnumerable<Friend>>
-            GetAllAsync()
+        public async Task<IEnumerable<UserProfile>> GetFriendsAsync(Guid currentUserId)
         {
-            return _repo.GetAllAsync();
-        }
-
-        public async Task<List<UserProfile>> GetFriendsAsync(Guid userId)
-        {
-            var all = await _repo.GetAllAsync();
-
-            return all
-                .Where(f => f.UserId == userId || f.FriendId == userId)
-                .Select(f => f.UserId == userId ? f.FriendId : f.UserId)
+            var allLinks = await _friendsRepo.GetAllAsync();
+            Debug.WriteLine($"currentUserId: {currentUserId}");
+            Debug.WriteLine(allLinks.Count());
+            var friendIds = allLinks
+                .Where(x => x.UserId == currentUserId || x.FriendId == currentUserId)
+                .Select(x => x.UserId == currentUserId ? x.FriendId : x.UserId)
+                .Where(id => id != Guid.Empty && id != currentUserId)
                 .Distinct()
-                .Select(id => new UserProfile { UserId = id })
                 .ToList();
-        }
 
-        public Task AddFriendAsync(Guid userId, Guid friendId)
-            => _repo.AddAsync(new Friend { UserId = userId, FriendId = friendId });
-
-        public async Task RemoveFriendAsync(Guid userId, Guid friendId)
-        {
-            var all = await _repo.GetAllAsync();
-            var relation = all.FirstOrDefault(f =>
-                (f.UserId == userId && f.FriendId == friendId) ||
-                (f.UserId == friendId && f.FriendId == userId));
-
-            if (relation != null)
+            foreach (var friendId in friendIds)
             {
-                await _repo.DeleteAsync(relation.Id);
+                Debug.WriteLine($"friendId: {friendId}");
             }
-        }
 
-        public Task<Friend>
-            AddAsync(Friend friend)
-        {
-            return _repo.AddAsync(friend);
-        }
+            var result = new List<UserProfile>();
 
-        public Task DeleteAsync(Guid id)
-        {
-            return _repo.DeleteAsync(id);
+            foreach (var friendId in friendIds)
+            {
+                try
+                {
+                    var profile = await _profileService.GetAsync(friendId);
+                    if (profile != null)
+                        result.Add(profile);
+                }
+                catch
+                {
+                }
+            }
+
+            return result
+                .OrderBy(x => x.DisplayName ?? x.Username ?? x.UserId.ToString())
+                .ToList();
         }
     }
 }

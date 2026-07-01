@@ -12,8 +12,6 @@ namespace AllesApp.Services.Chat
         private readonly SupabaseRepository<ChatMessage>? _repo;
         private readonly List<ChatMessage> _localStore = new();
 
-        public event EventHandler<ChatMessage>? MessageReceived;
-
         public ChatService(SupabaseRepository<ChatMessage>? repo = null)
         {
             _repo = repo;
@@ -29,24 +27,32 @@ namespace AllesApp.Services.Chat
             return await Task.FromResult(_localStore.AsEnumerable());
         }
 
+        public async Task<IEnumerable<ChatMessage>> GetConversationAsync(Guid userA, Guid userB)
+        {
+            var messages = await GetAllAsync();
+
+            return messages
+                .Where(m =>
+                    (m.SenderId == userA && m.RecipientUserId == userB) ||
+                    (m.SenderId == userB && m.RecipientUserId == userA))
+                .OrderBy(m => m.SentAt)
+                .ToList();
+        }
+
         public async Task<ChatMessage> SendMessageAsync(ChatMessage msg)
         {
+            if (msg.SenderId == Guid.Empty) throw new ArgumentException("SenderId fehlt.");
+            if (msg.RecipientUserId == Guid.Empty) throw new ArgumentException("RecipientUserId fehlt.");
+            if (string.IsNullOrWhiteSpace(msg.Text)) throw new ArgumentException("Text fehlt.");
+
             if (_repo != null)
             {
-                var created = await _repo.AddAsync(msg);
-                OnMessageReceived(created);
-                return created;
+                return await _repo.AddAsync(msg);
             }
 
             msg.Id = Guid.NewGuid();
             _localStore.Add(msg);
-            OnMessageReceived(msg);
             return await Task.FromResult(msg);
-        }
-
-        protected virtual void OnMessageReceived(ChatMessage msg)
-        {
-            try { MessageReceived?.Invoke(this, msg); } catch { }
         }
     }
 }
