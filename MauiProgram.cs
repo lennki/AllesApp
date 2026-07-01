@@ -31,6 +31,7 @@ public static class MauiProgram
             }
         }
         catch { }
+
         builder
             .UseMauiApp<App>()
             .UseMauiMaps()
@@ -56,9 +57,13 @@ public static class MauiProgram
             Model = geminiModel
         };
         builder.Services.AddSingleton(geminiSettings);
+
         // Ensure HttpClient is available and register GoogleGeminiService as the IAIService implementation
         builder.Services.AddSingleton<System.Net.Http.HttpClient>();
-        builder.Services.AddSingleton<Services.AI.IAIService>(sp => new Services.AI.GoogleGeminiService(sp.GetRequiredService<System.Net.Http.HttpClient>(), geminiSettings));
+        builder.Services.AddSingleton<Services.AI.IAIService>(sp =>
+            new Services.AI.GoogleGeminiService(
+                sp.GetRequiredService<System.Net.Http.HttpClient>(),
+                geminiSettings));
 
         // Tool runner for structured tool-calls from AI
         builder.Services.AddSingleton<Services.Tools.IToolRunner, Services.Tools.SimpleToolRunner>();
@@ -69,13 +74,19 @@ public static class MauiProgram
         builder.Services.AddTransient<Karte>();
         builder.Services.AddSingleton<AppShellViewModel>();
         builder.Services.AddTransient<Profil>();
+
         builder.Services.AddTransient<ProfilViewModel>(sp =>
         {
             var profilService = sp.GetRequiredService<SupabaseUserProfileService>();
             var authService = sp.GetRequiredService<SupabaseAuthService>();
             var friendRequestService = sp.GetRequiredService<SupabaseFriendRequestService>();
             var friendService = sp.GetRequiredService<SupabaseFriendService>();
-            return new ProfilViewModel(profilService, authService, friendRequestService, friendService);
+
+            return new ProfilViewModel(
+                profilService,
+                authService,
+                friendRequestService,
+                friendService);
         });
 
         builder.Services.AddSingleton(sp => new AllesApp.Services.Calendar.CalendarService(
@@ -88,24 +99,16 @@ public static class MauiProgram
         builder.Services.AddSingleton(sp => new AllesApp.Services.Chat.ChatService(
             sp.GetService<Services.Supabase.SupabaseRepository<AllesApp.Models.ChatMessage>>()
         ));
-        builder.Services.AddSingleton<Services.Supabase.SupabaseFriendService>();
 
         builder.Services.AddTransient<AllesApp.ViewModels.ChatViewModel>(sp =>
         {
             var svc = sp.GetRequiredService<AllesApp.Services.Chat.ChatService>();
-            var auth = sp.GetService<Services.Supabase.SupabaseAuthService>();
-            var friends = sp.GetService<Services.Supabase.SupabaseFriendService>();
+            var auth = sp.GetRequiredService<Services.Supabase.SupabaseAuthService>();
+            var friends = sp.GetRequiredService<Services.Supabase.SupabaseFriendService>();
             return new AllesApp.ViewModels.ChatViewModel(svc, auth, friends);
         });
 
         builder.Services.AddTransient<AllesApp.Views.Chat>();
-
-        builder.Services.AddTransient<AllesApp.ViewModels.ProfilViewModel>(sp =>
-        {
-            var svc = sp.GetService<Services.Supabase.SupabaseUserProfileService>();
-            var auth = sp.GetService<Services.Supabase.SupabaseAuthService>();
-            return new AllesApp.ViewModels.ProfilViewModel(svc, auth);
-        });
 
         var supabaseUrl = Environment.GetEnvironmentVariable("SUPABASE_URL");
         var supabaseKey = Environment.GetEnvironmentVariable("SUPABASE_KEY");
@@ -124,7 +127,8 @@ public static class MauiProgram
             builder.Services.AddSingleton(sp => new Services.Supabase.SupabaseRepository<AllesApp.Models.ChatMessage>(supaClient, "chat_messages"));
             builder.Services.AddSingleton(sp => new Services.Supabase.SupabaseRepository<AllesApp.Models.FileResource>(supaClient, "files"));
 
-            builder.Services.AddSingleton<Services.Supabase.SupabaseUserProfileService>(sp => new Services.Supabase.SupabaseUserProfileService(supaClient));
+            builder.Services.AddSingleton<Services.Supabase.SupabaseUserProfileService>(sp =>
+                new Services.Supabase.SupabaseUserProfileService(supaClient));
         }
 
 #if DEBUG

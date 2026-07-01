@@ -42,6 +42,19 @@ namespace AllesApp.Services.Supabase
             }
         }
 
+        public async Task<string?> GetAccessTokenAsync()
+        {
+            try
+            {
+                var session = await GetStoredSessionAsync();
+                return session?.AccessToken;
+            }
+            catch
+            {
+                return null;
+            }
+        }
+
         public async Task<(string AccessToken, string RefreshToken)?> GetStoredSessionAsync()
         {
             try
