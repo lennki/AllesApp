@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 using System.Net.Http;
 using System.Net.Http.Json;
 using System.Text.Json;
@@ -24,6 +25,21 @@ namespace AllesApp.Services.AI
         {
             _http = http ?? throw new ArgumentNullException(nameof(http));
             _settings = settings ?? throw new ArgumentNullException(nameof(settings));
+        }
+
+        private static string GetProjectRootDirectory()
+        {
+            var dir = new DirectoryInfo(AppContext.BaseDirectory);
+            while (dir != null)
+            {
+                if (dir.GetFiles("AllesApp.csproj").Any())
+                {
+                    return dir.FullName;
+                }
+                dir = dir.Parent;
+            }
+
+            return AppContext.BaseDirectory;
         }
 
         private async Task<string> ListModelsAsync(CancellationToken cancellationToken = default)
@@ -79,7 +95,8 @@ namespace AllesApp.Services.AI
                 };
             }
 
-            var calenderFunctionsFile = Path.Combine(AppContext.BaseDirectory, "AddCalenderEvent.json");
+            var projectRoot = GetProjectRootDirectory();
+            var calenderFunctionsFile = Path.Combine(projectRoot, "AddCalenderEvent.json");
             JsonElement? functionArray = null;
 
             Debug.WriteLine(calenderFunctionsFile);
