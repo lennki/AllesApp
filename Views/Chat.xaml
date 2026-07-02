@@ -100,15 +100,15 @@
                 CornerRadius="24"
                 HasShadow="False"
                 VerticalOptions="Center">
-                <Editor
-                    AutoSize="TextChanges"
+                <Entry
                     BackgroundColor="Transparent"
                     HorizontalOptions="FillAndExpand"
                     MinimumHeightRequest="40"
                     Placeholder="Schreibe eine Nachricht..."
                     PlaceholderColor="{AppThemeBinding Light={StaticResource Gray500}, Dark={StaticResource Gray300}}"
                     Text="{Binding MessageText}"
-                    TextColor="{AppThemeBinding Light={StaticResource Black}, Dark={StaticResource White}}" />
+                    TextColor="{AppThemeBinding Light={StaticResource Black}, Dark={StaticResource White}}"
+                    ReturnCommand="{Binding SendCommand}" />
             </Frame>
 
             <Button
