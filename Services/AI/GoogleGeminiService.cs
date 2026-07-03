@@ -96,39 +96,37 @@ namespace AllesApp.Services.AI
             }
 
             var projectRoot = GetProjectRootDirectory();
-            var calendarFunctionsFile = Path.Combine(projectRoot, "AddCalendarEvent.json");
-            JsonElement? functionArray = null;
+            var functionDeclarations = LoadFunctionDeclarations(projectRoot, ParseRequestedToolNames(request));
 
-            Debug.WriteLine(calendarFunctionsFile);
-            Debug.WriteLine(File.Exists(calendarFunctionsFile));
-
-            if (File.Exists(calendarFunctionsFile))
-            {
-                var functionsJson = File.ReadAllText(calendarFunctionsFile);
-                
-                using var funcDoc = JsonDocument.Parse(functionsJson);
-                var root = funcDoc.RootElement;
-                root.TryGetProperty("functionDeclarations", out var fd);
-
-                functionArray = fd.Clone();
-                Debug.WriteLine(fd.GetRawText());
-            }
-
-            var flashModel = "gemini-2.5-flash";
-            var flashUrl = $"https://generativelanguage.googleapis.com/v1beta/models/{flashModel}:generateContent";
+            var model = string.IsNullOrWhiteSpace(_settings.Model) ? "gemini-2.5-flash" : _settings.Model;
+            var flashUrl = $"{_settings.Endpoint}/{model}:generateContent";
             if (!string.IsNullOrWhiteSpace(_settings.ApiKey)) flashUrl += $"?key={_settings.ApiKey}";
 
-            var flashBody = new
+            object flashBody;
+            if (functionDeclarations.HasValue)
             {
+                flashBody = new
+                {
                 contents = new[]
                 {
                     new { parts = new[] { new { text = request.Prompt } } }
                 },
                 tools = new[]
                 {
-                    new { functionDeclarations = functionArray }
+                        new { functionDeclarations = functionDeclarations.Value }
                 }
             };
+            }
+            else
+            {
+                flashBody = new
+                {
+                    contents = new[]
+                    {
+                        new { parts = new[] { new { text = request.Prompt } } }
+                    }
+                };
+            }
 
             var json = JsonSerializer.Serialize(
                 flashBody,
