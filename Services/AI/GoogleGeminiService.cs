@@ -188,5 +188,29 @@ namespace AllesApp.Services.AI
             }
             return new AiResponse { Text = doc.RootElement.ToString() };
         }
+
+        private static IEnumerable<string> ParseRequestedToolNames(AiRequest request)
+        {
+            if (request?.Metadata == null || request.Metadata.Count == 0)
+            {
+                return Array.Empty<string>();
+            }
+
+            if (request.Metadata.TryGetValue("tool_names", out var toolNames) && !string.IsNullOrWhiteSpace(toolNames))
+            {
+                return toolNames
+                    .Split(new[] { ',', ';' }, StringSplitOptions.RemoveEmptyEntries)
+                    .Select(name => name.Trim())
+                    .Where(name => !string.IsNullOrWhiteSpace(name))
+                    .ToArray();
+            }
+
+            if (request.Metadata.TryGetValue("tool_name", out var toolName) && !string.IsNullOrWhiteSpace(toolName))
+            {
+                return new[] { toolName.Trim() };
+            }
+
+            return Array.Empty<string>();
+}
     }
 }
