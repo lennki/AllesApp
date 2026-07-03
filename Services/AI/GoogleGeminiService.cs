@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using System.Net.Http;
 using System.Net.Http.Json;
@@ -40,6 +41,88 @@ namespace AllesApp.Services.AI
             }
 
             return AppContext.BaseDirectory;
+        }
+
+        private static JsonElement? LoadFunctionDeclarations(string projectRoot, IEnumerable<string> toolNames = null)
+        {
+            // Build a name filter early so we can decide which files to include.
+            var nameFilter = toolNames == null
+                ? null
+                : new HashSet<string>(toolNames.Where(n => !string.IsNullOrWhiteSpace(n)).Select(n => n.Trim()), StringComparer.OrdinalIgnoreCase);
+            var includeAll = nameFilter == null || nameFilter.Count == 0;
+
+            var jsonFiles = new List<string>();
+
+            // Prefer explicit ToolDefinitions folder locations for tool declarations.
+            var jsonFilesSet = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            var candidateDirs = new[]
+            {
+                Path.Combine(projectRoot, "ToolDefinitions"),
+                Path.Combine(projectRoot, "Services", "Tools", "ToolDefinitions")
+            };
+
+            foreach (var dir in candidateDirs.Distinct(StringComparer.OrdinalIgnoreCase))
+            {
+                try
+                {
+                    if (!Directory.Exists(dir)) continue;
+                    foreach (var f in Directory.EnumerateFiles(dir, "*.json", SearchOption.TopDirectoryOnly))
+                    {
+                        jsonFilesSet.Add(f);
+                    }
+                }
+                catch (Exception ex)
+                {
+                    Debug.WriteLine($"Failed to enumerate tool definition directory {dir}: {ex.Message}");
+                }
+            }
+
+            jsonFiles.AddRange(jsonFilesSet);
+
+            // Legacy single-file support removed: prefer ToolDefinitions/*.json only
+
+            if (jsonFiles.Count == 0)
+            {
+                return null;
+            }
+
+            var declarations = new List<JsonElement>();
+            foreach (var file in jsonFiles)
+            {
+                try
+                {
+                    using var doc = JsonDocument.Parse(File.ReadAllText(file));
+                    if (doc.RootElement.TryGetProperty("functionDeclarations", out var fd)
+                        && fd.ValueKind == JsonValueKind.Array)
+                    {
+                        foreach (var item in fd.EnumerateArray())
+                        {
+                            if (!item.TryGetProperty("name", out var nameProperty) || nameProperty.ValueKind != JsonValueKind.String)
+                            {
+                                continue;
+                            }
+
+                            var name = nameProperty.GetString();
+                            if (includeAll || (nameFilter != null && nameFilter.Contains(name)))
+                            {
+                                declarations.Add(item.Clone());
+                            }
+                        }
+                    }
+                }
+                catch (Exception ex)
+                {
+                    Debug.WriteLine($"Failed to load tool declarations from {file}: {ex.Message}");
+                }
+            }
+
+            if (declarations.Count == 0)
+            {
+                return null;
+            }
+
+            using var mergedDoc = JsonDocument.Parse(JsonSerializer.Serialize(declarations));
+            return mergedDoc.RootElement.Clone();
         }
 
         private async Task<string> ListModelsAsync(CancellationToken cancellationToken = default)
@@ -107,15 +190,15 @@ namespace AllesApp.Services.AI
             {
                 flashBody = new
                 {
-                contents = new[]
-                {
-                    new { parts = new[] { new { text = request.Prompt } } }
-                },
-                tools = new[]
-                {
+                    contents = new[]
+                    {
+                        new { parts = new[] { new { text = request.Prompt } } }
+                    },
+                    tools = new[]
+                    {
                         new { functionDeclarations = functionDeclarations.Value }
-                }
-            };
+                    }
+                };
             }
             else
             {
@@ -209,6 +292,6 @@ namespace AllesApp.Services.AI
             }
 
             return Array.Empty<string>();
-}
+        }
     }
 }
