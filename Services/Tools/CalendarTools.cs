@@ -9,10 +9,12 @@ using Microsoft.Extensions.Logging;
 
 namespace AllesApp.Services.Tools
 {
-    public class CalendarTools : IToolRunner
+    public class CalendarTools : IToolHandler
     {
         private readonly CalendarService _calendar;
         private readonly ILogger<CalendarTools> _logger;
+
+        public string ToolName => "add_calendar_event";
 
         public CalendarTools(CalendarService calendar, ILogger<CalendarTools> logger)
         {
@@ -24,7 +26,7 @@ namespace AllesApp.Services.Tools
         {
             if (request == null) throw new ArgumentNullException(nameof(request));
 
-            if (request.Tool != "add_calendar_event")
+            if (!string.Equals(request.Tool, ToolName, StringComparison.OrdinalIgnoreCase))
                 return new ToolResult { Success = false, Output = $"Unknown tool: {request.Tool}" };
 
             try
