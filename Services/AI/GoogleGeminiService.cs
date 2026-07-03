@@ -96,15 +96,15 @@ namespace AllesApp.Services.AI
             }
 
             var projectRoot = GetProjectRootDirectory();
-            var calenderFunctionsFile = Path.Combine(projectRoot, "AddCalenderEvent.json");
+            var calendarFunctionsFile = Path.Combine(projectRoot, "AddCalendarEvent.json");
             JsonElement? functionArray = null;
 
-            Debug.WriteLine(calenderFunctionsFile);
-            Debug.WriteLine(File.Exists(calenderFunctionsFile));
+            Debug.WriteLine(calendarFunctionsFile);
+            Debug.WriteLine(File.Exists(calendarFunctionsFile));
 
-            if (File.Exists(calenderFunctionsFile))
+            if (File.Exists(calendarFunctionsFile))
             {
-                var functionsJson = File.ReadAllText(calenderFunctionsFile);
+                var functionsJson = File.ReadAllText(calendarFunctionsFile);
                 
                 using var funcDoc = JsonDocument.Parse(functionsJson);
                 var root = funcDoc.RootElement;

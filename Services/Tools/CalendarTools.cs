@@ -9,12 +9,12 @@ using Microsoft.Extensions.Logging;
 
 namespace AllesApp.Services.Tools
 {
-    public class CalenderTools : IToolRunner
+    public class CalendarTools : IToolRunner
     {
         private readonly CalendarService _calendar;
-        private readonly ILogger<CalenderTools> _logger;
+        private readonly ILogger<CalendarTools> _logger;
 
-        public CalenderTools(CalendarService calendar, ILogger<CalenderTools> logger)
+        public CalendarTools(CalendarService calendar, ILogger<CalendarTools> logger)
         {
             _calendar = calendar ?? throw new ArgumentNullException(nameof(calendar));
             _logger = logger ?? throw new ArgumentNullException(nameof(logger));
