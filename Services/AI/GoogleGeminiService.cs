@@ -1,10 +1,14 @@
 using System;
+using System.Collections.Generic;
+using System.Linq;
 using System.Net.Http;
 using System.Net.Http.Json;
 using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
 using AllesApp.Services.AI.Models;
+using System.IO;
+using System.Diagnostics;
 
 namespace AllesApp.Services.AI
 {
@@ -16,11 +20,109 @@ namespace AllesApp.Services.AI
     {
         private readonly HttpClient _http;
         private readonly GoogleGeminiSettings _settings;
+        
 
         public GoogleGeminiService(HttpClient http, GoogleGeminiSettings settings)
         {
             _http = http ?? throw new ArgumentNullException(nameof(http));
             _settings = settings ?? throw new ArgumentNullException(nameof(settings));
+        }
+
+        private static string GetProjectRootDirectory()
+        {
+            var dir = new DirectoryInfo(AppContext.BaseDirectory);
+            while (dir != null)
+            {
+                if (dir.GetFiles("AllesApp.csproj").Any())
+                {
+                    return dir.FullName;
+                }
+                dir = dir.Parent;
+            }
+
+            return AppContext.BaseDirectory;
+        }
+
+        private static JsonElement? LoadFunctionDeclarations(string projectRoot, IEnumerable<string> toolNames = null)
+        {
+            // Build a name filter early so we can decide which files to include.
+            var nameFilter = toolNames == null
+                ? null
+                : new HashSet<string>(toolNames.Where(n => !string.IsNullOrWhiteSpace(n)).Select(n => n.Trim()), StringComparer.OrdinalIgnoreCase);
+            var includeAll = nameFilter == null || nameFilter.Count == 0;
+
+            var jsonFiles = new List<string>();
+
+            // Prefer explicit ToolDefinitions folder locations for tool declarations.
+            var jsonFilesSet = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            var candidateDirs = new[]
+            {
+                Path.Combine(projectRoot, "ToolDefinitions"),
+                Path.Combine(projectRoot, "Services", "Tools", "ToolDefinitions")
+            };
+
+            foreach (var dir in candidateDirs.Distinct(StringComparer.OrdinalIgnoreCase))
+            {
+                try
+                {
+                    if (!Directory.Exists(dir)) continue;
+                    foreach (var f in Directory.EnumerateFiles(dir, "*.json", SearchOption.TopDirectoryOnly))
+                    {
+                        jsonFilesSet.Add(f);
+                    }
+                }
+                catch (Exception ex)
+                {
+                    Debug.WriteLine($"Failed to enumerate tool definition directory {dir}: {ex.Message}");
+                }
+            }
+
+            jsonFiles.AddRange(jsonFilesSet);
+
+            // Legacy single-file support removed: prefer ToolDefinitions/*.json only
+
+            if (jsonFiles.Count == 0)
+            {
+                return null;
+            }
+
+            var declarations = new List<JsonElement>();
+            foreach (var file in jsonFiles)
+            {
+                try
+                {
+                    using var doc = JsonDocument.Parse(File.ReadAllText(file));
+                    if (doc.RootElement.TryGetProperty("functionDeclarations", out var fd)
+                        && fd.ValueKind == JsonValueKind.Array)
+                    {
+                        foreach (var item in fd.EnumerateArray())
+                        {
+                            if (!item.TryGetProperty("name", out var nameProperty) || nameProperty.ValueKind != JsonValueKind.String)
+                            {
+                                continue;
+                            }
+
+                            var name = nameProperty.GetString();
+                            if (includeAll || (nameFilter != null && nameFilter.Contains(name)))
+                            {
+                                declarations.Add(item.Clone());
+                            }
+                        }
+                    }
+                }
+                catch (Exception ex)
+                {
+                    Debug.WriteLine($"Failed to load tool declarations from {file}: {ex.Message}");
+                }
+            }
+
+            if (declarations.Count == 0)
+            {
+                return null;
+            }
+
+            using var mergedDoc = JsonDocument.Parse(JsonSerializer.Serialize(declarations));
+            return mergedDoc.RootElement.Clone();
         }
 
         private async Task<string> ListModelsAsync(CancellationToken cancellationToken = default)
@@ -76,140 +178,120 @@ namespace AllesApp.Services.AI
                 };
             }
 
-            // Build a request payload for Google Generative Language API (example). The exact shape
-            // depends on the model/version. This method is intentionally conservative: it sends a generic
-            // POST to {Endpoint}/{Model}:generateText and returns first textual response.
+            var projectRoot = GetProjectRootDirectory();
+            var functionDeclarations = LoadFunctionDeclarations(projectRoot, ParseRequestedToolNames(request));
 
-            // First attempt: common v1beta2 generateText shape
-            var url = $"{_settings.Endpoint}/{_settings.Model}:generateText";
+            var model = string.IsNullOrWhiteSpace(_settings.Model) ? "gemini-2.5-flash" : _settings.Model;
+            var flashUrl = $"{_settings.Endpoint}/{model}:generateContent";
+            if (!string.IsNullOrWhiteSpace(_settings.ApiKey)) flashUrl += $"?key={_settings.ApiKey}";
 
-            var payload = new {
-                prompt = new { text = request.Prompt }
-            };
-
-            using var httpRequest = new HttpRequestMessage(HttpMethod.Post, url)
+            object flashBody;
+            if (functionDeclarations.HasValue)
             {
-                Content = JsonContent.Create(payload, options: new JsonSerializerOptions { PropertyNamingPolicy = JsonNamingPolicy.CamelCase })
-            };
-            // Prefer API key as header when available
-            if (!string.IsNullOrWhiteSpace(_settings.ApiKey))
-                httpRequest.Headers.Add("X-Goog-Api-Key", _settings.ApiKey);
-
-            var resp = await _http.SendAsync(httpRequest, cancellationToken).ConfigureAwait(false);
-
-            // If the first endpoint returned 404 (model not found / endpoint mismatch), try an alternative
-            if (resp.StatusCode == System.Net.HttpStatusCode.NotFound)
+                flashBody = new
+                {
+                    contents = new[]
+                    {
+                        new { parts = new[] { new { text = request.Prompt } } }
+                    },
+                    tools = new[]
+                    {
+                        new { functionDeclarations = functionDeclarations.Value }
+                    }
+                };
+            }
+            else
             {
-                try
+                flashBody = new
                 {
-                    // Some examples use v1beta and a :generateContent endpoint with a different payload shape.
-                    // Try that variant using API key as query parameter (some endpoints accept either header or key query).
-                    var altUrl = $"https://generativelanguage.googleapis.com/v1beta/models/{_settings.Model}:generateContent";
-                    if (!string.IsNullOrWhiteSpace(_settings.ApiKey)) altUrl += $"?key={_settings.ApiKey}";
-
-                    var altBody = new
+                    contents = new[]
                     {
-                        contents = new[]
-                        {
-                            new
-                            {
-                                parts = new[] { new { text = request.Prompt } }
-                            }
-                        }
-                    };
-
-                    var altResp = await _http.PostAsJsonAsync(altUrl, altBody, cancellationToken).ConfigureAwait(false);
-                    if (!altResp.IsSuccessStatusCode)
-                    {
-                        var err = await altResp.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false);
-                        // If alt also fails, try the v1beta gemini-2.5-flash generateContent endpoint as requested
-                        try
-                        {
-                            var flashModel = "gemini-2.5-flash";
-                            var flashUrl = $"https://generativelanguage.googleapis.com/v1beta/models/{flashModel}:generateContent";
-                            if (!string.IsNullOrWhiteSpace(_settings.ApiKey)) flashUrl += $"?key={_settings.ApiKey}";
-
-                            var flashBody = new
-                            {
-                                contents = new[]
-                                {
-                                    new { parts = new[] { new { text = request.Prompt } } }
-                                }
-                            };
-
-                            var flashResp = await _http.PostAsJsonAsync(flashUrl, flashBody, cancellationToken).ConfigureAwait(false);
-                            if (!flashResp.IsSuccessStatusCode)
-                            {
-                                var ferr = await flashResp.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false);
-                                var models = await ListModelsAsync(cancellationToken).ConfigureAwait(false);
-                                return new AiResponse { Text = "[Gemini flash error] " + flashResp.StatusCode + ": " + ferr + "\nAlt error: " + err + "\nAvailable models: " + models };
-                            }
-
-                            var flashJson = await flashResp.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false);
-                            try
-                            {
-                                var docFlash = JsonDocument.Parse(flashJson);
-                                return new AiResponse { Text = docFlash.RootElement.ToString() };
-                            }
-                            catch
-                            {
-                                return new AiResponse { Text = flashJson };
-                            }
-                        }
-                        catch (Exception ex2)
-                        {
-                            var models = await ListModelsAsync(cancellationToken).ConfigureAwait(false);
-                            return new AiResponse { Text = "[Gemini alt error] " + altResp.StatusCode + ": " + err + "\nFlash attempt exception: " + ex2.Message + "\nAvailable models: " + models };
-                        }
+                        new { parts = new[] { new { text = request.Prompt } } }
                     }
-
-                    var altJson = await altResp.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false);
-                    try
-                    {
-                        var docAlt = JsonDocument.Parse(altJson);
-                        return new AiResponse { Text = docAlt.RootElement.ToString() };
-                    }
-                    catch
-                    {
-                        return new AiResponse { Text = altJson };
-                    }
-                }
-                catch (Exception ex)
-                {
-                    var models = await ListModelsAsync(cancellationToken).ConfigureAwait(false);
-                    return new AiResponse { Text = "[Gemini alt exception] " + ex.Message + "\nAvailable models: " + models };
-                }
+                };
             }
 
+            var json = JsonSerializer.Serialize(
+                flashBody,
+                new JsonSerializerOptions
+                {
+                    WriteIndented = true
+                });
+
+            Debug.WriteLine(json);
+
+            var resp = await _http.PostAsJsonAsync(flashUrl, flashBody, cancellationToken).ConfigureAwait(false);
             if (!resp.IsSuccessStatusCode)
             {
-                var err = await resp.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false);
-                return new AiResponse { Text = "[Gemini error] " + resp.StatusCode + ": " + err };
+                var ferr = await resp.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false);
+                var models = await ListModelsAsync(cancellationToken).ConfigureAwait(false);
+                return new AiResponse { Text = "[Gemini flash error] " + resp.StatusCode + ": " + ferr + "\nAvailable models: " + models };
             }
-
+            
             var doc = JsonDocument.Parse(await resp.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false));
-            // Try to find a reasonable text field in the response
+
             if (doc.RootElement.TryGetProperty("candidates", out var cand) && cand.ValueKind == JsonValueKind.Array && cand.GetArrayLength() > 0)
             {
                 var first = cand[0];
-                if (first.TryGetProperty("output", out var output) && output.ValueKind == JsonValueKind.String)
+
+                if (first.TryGetProperty("content", out var content) && content.TryGetProperty("parts", out var parts) && parts.ValueKind == JsonValueKind.Array) 
                 {
-                    return new AiResponse { Text = output.GetString() };
-                }
-                if (first.TryGetProperty("content", out var content) && content.ValueKind == JsonValueKind.Array)
-                {
-                    // assemble textual parts
                     var sb = new System.Text.StringBuilder();
-                    foreach (var part in content.EnumerateArray())
+                    foreach (var part in parts.EnumerateArray())
                     {
                         if (part.TryGetProperty("text", out var t)) sb.Append(t.GetString());
+
+                        if (part.TryGetProperty("functionCall", out var fc))
+                        {
+                            string? functionName = null;
+                            JsonElement functionArgs = default;
+
+                            if (fc.TryGetProperty("name", out var name))
+                                functionName = name.GetString();
+
+                            if (fc.TryGetProperty("args", out var args))
+                                functionArgs = args.Clone();
+
+                            Debug.WriteLine(sb.ToString());
+                            Debug.WriteLine($"Function: {functionName}");
+                            Debug.WriteLine($"Args: {functionArgs}");
+
+                            ToolCall tool = new ToolCall
+                            {
+                                Tool = functionName,
+                                Input = functionArgs.GetRawText()
+                            };
+                            return new AiResponse { Text = sb.ToString(), ToolCall = tool };
+                        }
                     }
                     return new AiResponse { Text = sb.ToString() };
                 }
             }
-
-            // fallback: return raw json
             return new AiResponse { Text = doc.RootElement.ToString() };
+        }
+
+        private static IEnumerable<string> ParseRequestedToolNames(AiRequest request)
+        {
+            if (request?.Metadata == null || request.Metadata.Count == 0)
+            {
+                return Array.Empty<string>();
+            }
+
+            if (request.Metadata.TryGetValue("tool_names", out var toolNames) && !string.IsNullOrWhiteSpace(toolNames))
+            {
+                return toolNames
+                    .Split(new[] { ',', ';' }, StringSplitOptions.RemoveEmptyEntries)
+                    .Select(name => name.Trim())
+                    .Where(name => !string.IsNullOrWhiteSpace(name))
+                    .ToArray();
+            }
+
+            if (request.Metadata.TryGetValue("tool_name", out var toolName) && !string.IsNullOrWhiteSpace(toolName))
+            {
+                return new[] { toolName.Trim() };
+            }
+
+            return Array.Empty<string>();
         }
     }
 }

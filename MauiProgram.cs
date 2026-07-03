@@ -6,6 +6,7 @@ using AllesApp.ViewModels;
 using AllesApp.Views;
 using AllesApp.Services.Supabase;
 
+
 namespace AllesApp;
 
 public static class MauiProgram
@@ -66,7 +67,8 @@ public static class MauiProgram
                 geminiSettings));
 
         // Tool runner for structured tool-calls from AI
-        builder.Services.AddSingleton<Services.Tools.IToolRunner, Services.Tools.SimpleToolRunner>();
+        builder.Services.AddSingleton<Services.Tools.IToolRunner, Services.Tools.ToolRunner>();
+        builder.Services.AddSingleton<Services.Tools.IToolHandler, Services.Tools.CalendarTools>();
 
         builder.Services.AddTransient<LoginViewModel>();
         builder.Services.AddTransient<Login>();
