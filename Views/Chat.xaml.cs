@@ -22,7 +22,13 @@ public partial class Chat : ContentPage
 
         if (BindingContext is ViewModels.ChatViewModel vm)
         {
-            await vm.StartPollingAsync();
+            try
+            {
+                await vm.StartPollingAsync();
+            }
+            catch
+            {
+            }
         }
     }
 
