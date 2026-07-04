@@ -109,6 +109,7 @@ public static class MauiProgram
             var friends = sp.GetRequiredService<Services.Supabase.SupabaseFriendService>();
             return new AllesApp.ViewModels.ChatViewModel(svc, auth, friends);
         });
+        builder.Services.AddTransient<AllesApp.ViewModels.AIChatViewModel>();
 
         builder.Services.AddTransient<AllesApp.Views.Chat>();
 
