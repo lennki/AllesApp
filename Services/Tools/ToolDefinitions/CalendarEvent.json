@@ -45,6 +45,6 @@
         },
         "required": [ "title", "date" ]
       }
-    }
+        }
   ]
 }
