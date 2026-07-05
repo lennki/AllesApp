@@ -14,7 +14,7 @@ namespace AllesApp.Services.Tools
         private readonly CalendarService _calendar;
         private readonly ILogger<CalendarTools> _logger;
 
-        public string ToolName => "add_calendar_event";
+        public IReadOnlyCollection<string> SupportedToolNames => new[] { "add_calendar_event" };
 
         public CalendarTools(CalendarService calendar, ILogger<CalendarTools> logger)
         {
