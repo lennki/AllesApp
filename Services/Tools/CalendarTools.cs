@@ -106,6 +106,64 @@ namespace AllesApp.Services.Tools
             }
         }
 
+        private async Task<ToolResult> HandleGetCalendarEventsAsync(string input, CancellationToken cancellationToken)
+        {
+            try
+            {
+                DateTime? from = null;
+                DateTime? to = null;
+
+                if (!string.IsNullOrWhiteSpace(input))
+                {
+                    var opts = new JsonSerializerOptions { PropertyNameCaseInsensitive = true };
+                    var request = JsonSerializer.Deserialize<GetCalendarEventsRequest>(input, opts);
+                    if (request != null)
+                    {
+                        if (DateTime.TryParse(request.From, out var parsedFrom)) from = parsedFrom;
+                        if (DateTime.TryParse(request.To, out var parsedTo)) to = parsedTo;
+                    }
+                }
+
+                if (!from.HasValue && !to.HasValue)
+                {
+                    return new ToolResult { Success = false, Output = "Bitte gib mindestens ein Start- oder Enddatum an." };
+                }
+
+                var startDate = from ?? DateTime.MinValue;
+                var endDate = to ?? DateTime.MaxValue;
+
+                var events = (await _calendar.GetEventsInRangeAsync(startDate, endDate)).OrderBy(e => e.StartDate).ToList();
+                if (events.Count == 0)
+                {
+                    return new ToolResult { Success = true, Output = "Keine Termine gefunden für den angegebenen Zeitraum." };
+                }
+
+                var lines = events.Select(e => $"- {e.Title} ({FormatEventTimeRange(e)})").ToList();
+                return new ToolResult
+                {
+                    Success = true,
+                    Output = "Termine im angegebenen Zeitraum:\n" + string.Join("\n", lines)
+                };
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Fehler beim Abrufen der Termine.");
+                return new ToolResult { Success = false, Output = "Fehler beim Abrufen der Termine: " + ex.Message };
+            }
+        }
+
+        private static string FormatEventTimeRange(CalendarEvent evt)
+        {
+            if (evt == null) return string.Empty;
+
+            if (evt.AllDay)
+            {
+                return $"{evt.StartDate:yyyy-MM-dd} bis {evt.EndDate:yyyy-MM-dd}";
+            }
+
+            return $"{evt.StartDate:yyyy-MM-dd HH:mm} - {evt.EndDate:yyyy-MM-dd HH:mm}";
+        }
+
         private class AddCalendarEventRequest
         {
             public string Title { get; set; }
