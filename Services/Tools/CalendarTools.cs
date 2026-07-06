@@ -29,7 +29,7 @@ namespace AllesApp.Services.Tools
             if (string.Equals(request.Tool, "add_calendar_event", StringComparison.OrdinalIgnoreCase))
                 return await HandleAddCalendarEventAsync(request.Input, cancellationToken);
 
-                return new ToolResult { Success = false, Output = $"Unknown tool: {request.Tool}" };
+            return new ToolResult { Success = false, Output = $"Unknown tool: {request.Tool}" };
         }
 
         private async Task<ToolResult> HandleAddCalendarEventAsync(string input, CancellationToken cancellationToken)
@@ -41,13 +41,11 @@ namespace AllesApp.Services.Tools
                 if (input == null)
                     return new ToolResult { Success = false, Output = "Ungültige Eingabedaten." };
 
-                // Pflichtprüfungen
                 if (string.IsNullOrWhiteSpace(input.Title))
                     return new ToolResult { Success = false, Output = "Feld 'title' ist erforderlich." };
                 if (string.IsNullOrWhiteSpace(input.Date))
                     return new ToolResult { Success = false, Output = "Feld 'date' ist erforderlich." };
 
-                // Datum parsen (erwartet z.B. yyyy-MM-dd)
                 if (!DateTime.TryParse(input.Date, out var dateOnly))
                 {
                     if (!DateTime.TryParseExact(input.Date, "yyyy-MM-dd", null, System.Globalization.DateTimeStyles.None, out dateOnly))
@@ -64,20 +62,16 @@ namespace AllesApp.Services.Tools
                 }
                 else
                 {
-                    // Startzeit parsen (optional)
                     if (!string.IsNullOrWhiteSpace(input.StartTime) && TimeSpan.TryParse(input.StartTime, out var st))
                         start = dateOnly.Date.Add(st);
                     else
-                        start = dateOnly.Date.AddHours(9); // Fallback: 09:00
-
-                    // Endzeit parsen (optional) oder 1 Stunde Standard
+                        start = dateOnly.Date.AddHours(9);
                     if (!string.IsNullOrWhiteSpace(input.EndTime) && TimeSpan.TryParse(input.EndTime, out var et))
                         end = dateOnly.Date.Add(et);
                     else
                         end = start.AddHours(1);
                 }
 
-                // Reminder
                 int? reminder = input.ReminderMinutes;
 
                 var evt = new CalendarEvent
