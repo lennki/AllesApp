@@ -37,7 +37,7 @@ namespace AllesApp.Services.Tools
             try
             {
                 var opts = new JsonSerializerOptions { PropertyNameCaseInsensitive = true };
-                var input = JsonSerializer.Deserialize<AddCalendarEventRequest>(request.Input ?? "{}", opts);
+                var input = JsonSerializer.Deserialize<AddCalendarEventRequest>(input ?? "{}", opts);
                 if (input == null)
                     return new ToolResult { Success = false, Output = "Ungültige Eingabedaten." };
 
@@ -78,9 +78,7 @@ namespace AllesApp.Services.Tools
                 }
 
                 // Reminder
-                int? reminder = null;
-                if (input.ReminderMinutes.HasValue)
-                    reminder = input.ReminderMinutes;
+                int? reminder = input.ReminderMinutes;
 
                 var evt = new CalendarEvent
                 {
