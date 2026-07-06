@@ -26,9 +26,14 @@ namespace AllesApp.Services.Tools
         {
             if (request == null) throw new ArgumentNullException(nameof(request));
 
-            if (!string.Equals(request.Tool, ToolName, StringComparison.OrdinalIgnoreCase))
-                return new ToolResult { Success = false, Output = $"Unknown tool: {request.Tool}" };
+            if (string.Equals(request.Tool, "add_calendar_event", StringComparison.OrdinalIgnoreCase))
+                return await HandleAddCalendarEventAsync(request.Input, cancellationToken);
 
+                return new ToolResult { Success = false, Output = $"Unknown tool: {request.Tool}" };
+        }
+
+        private async Task<ToolResult> HandleAddCalendarEventAsync(string input, CancellationToken cancellationToken)
+        {
             try
             {
                 var opts = new JsonSerializerOptions { PropertyNameCaseInsensitive = true };
@@ -96,7 +101,7 @@ namespace AllesApp.Services.Tools
                 return new ToolResult
                 {
                     Success = true,
-                    Output = $"Termin erstellt: '{created.Title}' am {created.StartDate:yyyy-MM-dd HH:mm} (ID: {created.Id})"
+                    Output = $"Termin erstellt: '{created.Title}' am {FormatEventTimeRange(created)} (ID: {created.Id})"
                 };
             }
             catch (Exception ex)
