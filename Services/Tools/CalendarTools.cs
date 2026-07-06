@@ -176,5 +176,11 @@ namespace AllesApp.Services.Tools
             public int? ReminderMinutes { get; set; }
             public string Color { get; set; }
         }
+
+        private class GetCalendarEventsRequest
+        {
+            public string From { get; set; }
+            public string To { get; set; }
+        }
     }
 }
