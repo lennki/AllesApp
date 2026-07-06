@@ -14,7 +14,7 @@ namespace AllesApp.Services.Tools
         private readonly CalendarService _calendar;
         private readonly ILogger<CalendarTools> _logger;
 
-        public IReadOnlyCollection<string> SupportedToolNames => new[] { "add_calendar_event" };
+        public IReadOnlyCollection<string> SupportedToolNames => new[] { "add_calendar_event", "get_calendar_events" };
 
         public CalendarTools(CalendarService calendar, ILogger<CalendarTools> logger)
         {
@@ -28,6 +28,9 @@ namespace AllesApp.Services.Tools
 
             if (string.Equals(request.Tool, "add_calendar_event", StringComparison.OrdinalIgnoreCase))
                 return await HandleAddCalendarEventAsync(request.Input, cancellationToken);
+
+            if (string.Equals(request.Tool, "get_calendar_events", StringComparison.OrdinalIgnoreCase))
+                return await HandleGetCalendarEventsAsync(request.Input, cancellationToken);
 
             return new ToolResult { Success = false, Output = $"Unknown tool: {request.Tool}" };
         }
@@ -66,6 +69,7 @@ namespace AllesApp.Services.Tools
                         start = dateOnly.Date.Add(st);
                     else
                         start = dateOnly.Date.AddHours(9);
+
                     if (!string.IsNullOrWhiteSpace(input.EndTime) && TimeSpan.TryParse(input.EndTime, out var et))
                         end = dateOnly.Date.Add(et);
                     else
