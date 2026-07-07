@@ -44,6 +44,7 @@ public static class MauiProgram
 
         builder.Services.AddSingleton<ILoginService, LoginService>();
         builder.Services.AddSingleton<SupabaseUserProfileService>();
+        builder.Services.AddSingleton<IFriendRequestService, SupabaseFriendRequestService>();
         builder.Services.AddSingleton<SupabaseFriendRequestService>();
         builder.Services.AddSingleton<SupabaseFriendService>();
         builder.Services.AddSingleton<SupabaseAuthService>();
@@ -69,6 +70,7 @@ public static class MauiProgram
         // Tool runner for structured tool-calls from AI
         builder.Services.AddSingleton<Services.Tools.IToolRunner, Services.Tools.ToolRunner>();
         builder.Services.AddSingleton<Services.Tools.IToolHandler, Services.Tools.CalendarTools>();
+        builder.Services.AddSingleton<Services.Tools.IToolHandler, Services.Tools.FriendRequestTools>();
 
         builder.Services.AddTransient<LoginViewModel>();
         builder.Services.AddTransient<Login>();
