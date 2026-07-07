@@ -1,9 +1,35 @@
-namespace AllesApp.Views;
+using AllesApp.ViewModels;
+using Microsoft.Maui.Controls;
+using System;
+using AllesApp.Helpers;
+using System.Threading.Tasks;
 
-public partial class ToDoListe : ContentPage
+namespace AllesApp.Views
 {
-	public ToDoListe()
-	{
-		InitializeComponent();
-	}
+    public partial class ToDoListe : ContentPage
+    {
+        public ToDoListe(ToDoListeViewModel viewModel)
+        {
+            InitializeComponent();
+            BindingContext = viewModel;
+        }
+
+        protected override async void OnAppearing()
+        {
+            base.OnAppearing();
+
+            try
+            {
+                if (BindingContext is ToDoListeViewModel vm && vm.LoadCommand?.CanExecute(null) == true)
+                {
+                    vm.LoadCommand.Execute(null);
+                    await Task.Delay(10);
+                }
+            }
+            catch (Exception ex)
+            {
+                await PageDebugHelper.LogExceptionAsync(this, "OnAppearing.ExecuteLoadCommand", ex);
+            }
+        }
+    }
 }

@@ -23,8 +23,9 @@ namespace AllesApp.Services.Supabase
         public async Task<IEnumerable<T>> GetAllAsync()
         {
             var resp = await _client.Http.GetAsync($"/rest/v1/{_table}?select=*");
-            resp.EnsureSuccessStatusCode();
             var json = await resp.Content.ReadAsStringAsync();
+            System.Diagnostics.Debug.WriteLine($"Supabase GET {_table}: {resp.StatusCode} - {json}");
+            resp.EnsureSuccessStatusCode();
             return JsonSerializer.Deserialize<IEnumerable<T>>(json, new JsonSerializerOptions { PropertyNameCaseInsensitive = true });
         }
 
@@ -64,6 +65,7 @@ namespace AllesApp.Services.Supabase
             if (typeof(T).Name == nameof(AllesApp.Models.UserProfile) && _table == "user_profiles") key = "user_id";
             var resp = await _client.Http.PatchAsJsonAsync($"/rest/v1/{_table}?{key}=eq.{id}&select=*", item);
             var json = await resp.Content.ReadAsStringAsync();
+            System.Diagnostics.Debug.WriteLine($"Supabase PATCH {_table}: {resp.StatusCode} - {json}");
             if (!resp.IsSuccessStatusCode)
             {
                 throw new InvalidOperationException($"Supabase PATCH failed {resp.StatusCode}: {json}");

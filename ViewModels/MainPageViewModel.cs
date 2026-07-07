@@ -1,10 +1,15 @@
 ﻿using System;
 using System.Collections.Generic;
 using System.Text;
+using System.Threading.Tasks;
+using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
+using Microsoft.Maui.Controls;
 
 namespace AllesApp.ViewModels
 {
-    internal class MainPageViewModel
+    public partial class MainPageViewModel : ObservableObject
     {
+
     }
 }

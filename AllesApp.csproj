@@ -57,7 +57,7 @@
 		<!-- Images -->
 		<MauiImage Include="Resources\Images\*" />
 		<MauiImage Update="Resources\Images\dotnet_bot.png" Resize="True" BaseSize="300,185" />
-		
+
 		<!-- Custom Fonts -->
 		<MauiFont Include="Resources\Fonts\*" />
 
@@ -70,7 +70,6 @@
 		<None Include="appsettings.json">
 			<CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
 		</None>
-		<None Include="tests\AllesApp.UnitTests\AllesApp.UnitTests.csproj" />
 	</ItemGroup>
 
 	<ItemGroup>
@@ -81,6 +80,10 @@
 		<PackageReference Include="Supabase" Version="1.1.1" />
 	</ItemGroup>
 
-	<!-- tests folder reference removed to avoid including test project files in the app project build -->
+	<ProjectExtensions>
+		<VisualStudio>
+			<UserProperties appsettings_1json__JsonSchema="" />
+		</VisualStudio>
+	</ProjectExtensions>
 
 </Project>

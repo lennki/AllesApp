@@ -1,7 +1,9 @@
 ﻿using AllesApp.Services;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
-using AllesApp.Services;
+using System;
+using System.Threading.Tasks;
+using Microsoft.Maui.Controls;
 
 namespace AllesApp.ViewModels
 {
@@ -41,9 +43,9 @@ namespace AllesApp.ViewModels
                 bool loginSuccess = await _loginService.LoginAsync(Username, Password);
                 if (loginSuccess)
                 {
-                    // Bei Erfolg: Navigieren Sie "zurück" (".."), 
-                    // um die modale Login-Seite zu schließen und zur Haupt-App zurückzukehren.
-                    await Shell.Current.GoToAsync($"//{nameof(MainPage)}");
+                    // Nach erfolgreichem Login direkt zur ToDo-Liste navigieren (MVVM-Flow)
+                    // Habe ich zum testen hinzugefügt kann aber wieder rückgängig gemacht werden sodass es zu einer anderen Seite navigiert, z.B. Standartseite
+                    await Shell.Current.GoToAsync("//MainPage");
                 }
                 else
                 {
@@ -52,7 +54,6 @@ namespace AllesApp.ViewModels
             }
             catch (Exception ex)
             {
-                // Fehler bei der Anmeldung behandeln, z.B. Netzwerkprobleme.
                 await Application.Current.MainPage.DisplayAlert("Fehler", $"Bei der Anmeldung ist ein Fehler aufgetreten: {ex.Message}", "OK");
             }
             finally

@@ -6,6 +6,7 @@ using AllesApp.Models;
 using AllesApp.Services.Calendar;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using Microsoft.Maui.ApplicationModel;
 
 namespace AllesApp.ViewModels
 {
@@ -175,7 +176,21 @@ namespace AllesApp.ViewModels
         {
             _calendarService = calendarService;
             ResetNewEventDefaults(SelectedDate);
+
+            // Subscribe auf EventCreated, um UI automatisch zu aktualisieren
+            //_calendarService.EventCreated += CalendarService_EventCreated;
+
             _ = LoadEventsForSelectedDateAsync();
+        }
+
+        private void CalendarService_EventCreated(object? sender, CalendarEvent e)
+        {
+            // Nur neu laden / anzeigen, wenn der neue Eintrag in den aktuell sichtbaren Tag fällt.
+            if (e.StartDate.Date <= SelectedDate.Date && e.EndDate.Date >= SelectedDate.Date)
+            {
+                // Auf UI-Thread neu laden (sicher)
+                MainThread.BeginInvokeOnMainThread(async () => await LoadEventsForSelectedDateAsync());
+            }
         }
 
         partial void OnSelectedDateChanged(DateTime value)

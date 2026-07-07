@@ -3,26 +3,24 @@ using AllesApp.Services;
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using System.Text;
+using System.Threading.Tasks;
 
 namespace AllesApp.Services.Supabase
 {
     public class SupabaseFriendService : IFriendService
     {
         private readonly SupabaseRepository<Friend> _repo;
+        private readonly SupabaseUserProfileService _profileService;
 
         public SupabaseFriendService(
-            SupabaseClient client)
+            SupabaseClient client,
+            SupabaseUserProfileService profileService)
         {
-            _repo =
-                new SupabaseRepository<Friend>(
-                    client,
-                    "friends",
-                    "id");
+            _repo = new SupabaseRepository<Friend>(client, "friends", "id");
+            _profileService = profileService;
         }
 
-        public Task<IEnumerable<Friend>>
-            GetAllAsync()
+        public Task<IEnumerable<Friend>> GetAllAsync()
         {
             return _repo.GetAllAsync();
         }
@@ -31,12 +29,27 @@ namespace AllesApp.Services.Supabase
         {
             var all = await _repo.GetAllAsync();
 
-            return all
+            var friendIds = all
                 .Where(f => f.UserId == userId || f.FriendId == userId)
                 .Select(f => f.UserId == userId ? f.FriendId : f.UserId)
                 .Distinct()
-                .Select(id => new UserProfile { UserId = id })
                 .ToList();
+
+            var friends = new List<UserProfile>();
+            foreach (var id in friendIds)
+            {
+                var profile = await _profileService.GetAsync(id);
+                if (profile != null)
+                {
+                    friends.Add(profile);
+                }
+                else
+                {
+                    friends.Add(new UserProfile { UserId = id });
+                }
+            }
+
+            return friends;
         }
 
         public Task AddFriendAsync(Guid userId, Guid friendId)
@@ -55,8 +68,7 @@ namespace AllesApp.Services.Supabase
             }
         }
 
-        public Task<Friend>
-            AddAsync(Friend friend)
+        public Task<Friend> AddAsync(Friend friend)
         {
             return _repo.AddAsync(friend);
         }

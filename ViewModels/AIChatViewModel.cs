@@ -10,6 +10,7 @@ using System.Text.Json;
 using System.Text;
 using System.Linq;
 using AllesApp.Models;
+using System.Diagnostics;
 
 namespace AllesApp.ViewModels
 {
@@ -45,6 +46,8 @@ namespace AllesApp.ViewModels
         {
             _aiService = aiService;
             _toolRunner = toolRunner;
+            Debug.WriteLine(aiService.GetType().FullName);
+            Debug.WriteLine(toolRunner.GetType().FullName);
 
             // sample starting messages
             Messages.Add(new ChatBubble { Text = "Willkommen im KI-Chat! Frag mich etwas.", IsMine = false, SentAt = DateTime.Now });
@@ -61,6 +64,12 @@ namespace AllesApp.ViewModels
                 c.ChangeCanExecute();
             }
             OnPropertyChanged(nameof(CanSend));
+        }
+
+        public async Task AddCalendarEvent()
+        {
+            var json = File.ReadAllText("AddCalendarEvent");
+            using var doc = JsonDocument.Parse(json);
         }
 
         private async Task SendAsync()
@@ -121,7 +130,11 @@ namespace AllesApp.ViewModels
                 if (aiResp?.ToolCall != null && _toolRunner != null)
                 {
                     // execute requested tool and append its output
-                    var toolReq = new Services.Tools.ToolCallRequest { Tool = aiResp.ToolCall.Tool, Input = aiResp.ToolCall.Input };
+                    var toolReq = new Services.Tools.ToolCallRequest 
+                    { 
+                        Tool = aiResp.ToolCall.Tool,
+                        Input = aiResp.ToolCall.Input 
+                    };
                     var toolRes = await _toolRunner.ExecuteAsync(toolReq);
 
                     var replyText = ExtractReplyText(aiResp.Text);
