@@ -21,7 +21,6 @@ namespace AllesApp.Services.AI
         private readonly HttpClient _http;
         private readonly GoogleGeminiSettings _settings;
 
-
         public GoogleGeminiService(HttpClient http, GoogleGeminiSettings settings)
         {
             _http = http ?? throw new ArgumentNullException(nameof(http));
