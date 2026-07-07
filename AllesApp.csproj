@@ -70,7 +70,11 @@
 		<None Include="appsettings.json">
 			<CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
 		</None>
-		<None Include="tests\AllesApp.UnitTests\AllesApp.UnitTests.csproj" />
+	</ItemGroup>
+
+	<ItemGroup>
+		<Compile Remove="tests\**" />
+		<None Include="tests\**" />
 	</ItemGroup>
 
 	<ItemGroup>
