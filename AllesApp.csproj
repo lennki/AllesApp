@@ -70,6 +70,7 @@
 		<None Include="appsettings.json">
 			<CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
 		</None>
+		<None Include="tests\AllesApp.UnitTests\AllesApp.UnitTests.csproj" />
 	</ItemGroup>
 
 	<ItemGroup>
@@ -79,5 +80,7 @@
 		<PackageReference Include="Microsoft.Maui.Controls.Maps" Version="10.0.70" />
 		<PackageReference Include="Supabase" Version="1.1.1" />
 	</ItemGroup>
+
+	<!-- tests folder reference removed to avoid including test project files in the app project build -->
 
 </Project>
