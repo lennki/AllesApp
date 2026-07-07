@@ -8,23 +8,18 @@ namespace AllesApp.Models
         [JsonPropertyName("sender_id")]
         public Guid SenderId { get; set; }
 
-        // Optional: conversation (1:1 or group) using conversation table
-        [JsonPropertyName("conversation_id")]
-        public Guid? ConversationId { get; set; }
-
         [JsonPropertyName("recipient_user_id")]
-        public Guid? RecipientUserId { get; set; }
-
-        [JsonPropertyName("recipient_group_id")]
-        public Guid? RecipientGroupId { get; set; }
+        public Guid RecipientUserId { get; set; }
 
         [JsonPropertyName("text")]
-        public string Text { get; set; }
+        public string Text { get; set; } = string.Empty;
 
         [JsonPropertyName("sent_at")]
         public DateTime SentAt { get; set; } = DateTime.UtcNow;
 
-        // Attachment references a FileResource id (file_id)
+        [JsonPropertyName("read_at")]
+        public DateTime? ReadAt { get; set; }
+
         [JsonPropertyName("attachment_id")]
         public Guid? AttachmentId { get; set; }
     }
