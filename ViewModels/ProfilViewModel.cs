@@ -338,12 +338,19 @@ namespace AllesApp.ViewModels
             FreundschaftsanfrageSendenCommand =
             new Command<UserProfile>(async user =>
             {
-                if (user == null)
+                if (user == null || _authService == null || _friendRequestService == null)
                     return;
+
+                var currentUserIdText = await _authService.GetCurrentUserIdAsync();
+                if (!Guid.TryParse(currentUserIdText, out var currentUserId))
+                {
+                    await Application.Current.MainPage.DisplayAlert("Fehler", "Bitte erneut anmelden, um eine Freundschaftsanfrage zu senden.", "OK");
+                    return;
+                }
 
                 var request = new FriendRequest
                 {
-                    SenderId = Guid.Parse(UserId),
+                    SenderId = currentUserId,
                     ReceiverId = user.UserId,
                     Status = "pending"
                 };
@@ -361,14 +368,17 @@ namespace AllesApp.ViewModels
             AnfrageAnnehmenCommand =
             new Command<FriendRequest>(async request =>
             {
-                request.Status = "accepted";
+                if (_friendRequestService == null || _authService == null || _friendService == null)
+                    return;
 
-                await _friendRequestService
-                    .UpdateAsync(
-                        request.Id,
-                        request);
+                var currentUserIdText = await _authService.GetCurrentUserIdAsync();
+                if (!Guid.TryParse(currentUserIdText, out var currentUserId))
+                {
+                    await Application.Current.MainPage.DisplayAlert("Fehler", "Bitte erneut anmelden, um Freundschaftsanfragen zu verarbeiten.", "OK");
+                    return;
+                }
 
-                var currentUserId = Guid.Parse(await _authService.GetCurrentUserIdAsync());
+                await _friendRequestService.AcceptRequestAsync(request.Id);
 
                 await _friendService.AddAsync(
                     new Friend
@@ -388,12 +398,10 @@ namespace AllesApp.ViewModels
             AnfrageAblehnenCommand =
             new Command<FriendRequest>(async request =>
             {
-                request.Status = "rejected";
+                if (_friendRequestService == null)
+                    return;
 
-                await _friendRequestService
-                    .UpdateAsync(
-                        request.Id,
-                        request);
+                await _friendRequestService.RejectRequestAsync(request.Id);
 
                 Freundschaftsanfragen.Remove(request);
             });
@@ -822,15 +830,12 @@ namespace AllesApp.ViewModels
                     return;
 
             var requests =
-                await _friendRequestService.GetAllAsync();
+                await _friendRequestService.GetIncomingRequestsAsync(currentUserId);
 
             Freundschaftsanfragen.Clear();
 
             foreach (var request in requests)
             {
-                if (request.ReceiverId != currentUserId)
-                    continue;
-
                 if (request.Status != "pending")
                     continue;
 
