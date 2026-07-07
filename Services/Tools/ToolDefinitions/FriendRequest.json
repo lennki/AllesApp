@@ -1,0 +1,55 @@
+{
+  "functionDeclarations": [
+    {
+      "name": "get_friend_requests",
+      "description": "Liest offene Freundschaftsanfragen. Kann nach einem Namen oder Freund gefiltert werden.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "friend": {
+            "type": "string",
+            "description": "Optionaler Name oder Freund, nach dem gefiltert werden soll."
+          },
+          "name": {
+            "type": "string",
+            "description": "Optionaler Name der anfragenden Person."
+          }
+        }
+      }
+    },
+    {
+      "name": "set_friend_requests",
+      "description": "Akzeptiert oder lehnt Freundschaftsanfragen ab. Kann auf eine einzelne Anfrage oder auf alle offenen Anfragen angewendet werden.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "action": {
+            "type": "string",
+            "description": "Erforderlich. Mögliche Werte: accept, reject"
+          },
+          "friend": {
+            "type": "string",
+            "description": "Optionaler Name oder Freund, auf den die Aktion angewendet werden soll."
+          },
+          "name": {
+            "type": "string",
+            "description": "Optionaler Name der Person, auf die die Aktion angewendet werden soll."
+          },
+          "id": {
+            "type": "string",
+            "description": "Optionale Anfrage-ID."
+          },
+          "all": {
+            "type": "boolean",
+            "description": "Wenn true, wird die Aktion auf alle offenen Anfragen angewendet."
+          },
+          "allAsText": {
+            "type": "string",
+            "description": "Alternative Schreibweise für all=true, z. B. 'all'."
+          }
+        },
+        "required": ["action"]
+      }
+    }
+  ]
+}
