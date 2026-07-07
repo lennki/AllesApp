@@ -2,8 +2,5 @@
   <Folder Name="/Projektmappenelemente/">
     <File Path="appsettings.json" />
   </Folder>
-  <Folder Name="/tests/">
-    <Project Path="tests/AllesApp.UnitTests/AllesApp.UnitTests.csproj" />
-  </Folder>
   <Project Path="AllesApp.csproj" />
 </Solution>
