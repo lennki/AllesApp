@@ -10,6 +10,6 @@ namespace AllesApp.ViewModels
 {
     public partial class MainPageViewModel : ObservableObject
     {
-
+        
     }
 }
