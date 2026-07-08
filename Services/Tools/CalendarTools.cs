@@ -35,12 +35,12 @@ namespace AllesApp.Services.Tools
             return new ToolResult { Success = false, Output = $"Unknown tool: {request.Tool}" };
         }
 
-        private async Task<ToolResult> HandleAddCalendarEventAsync(string input, CancellationToken cancellationToken)
+        private async Task<ToolResult> HandleAddCalendarEventAsync(string _input, CancellationToken cancellationToken)
         {
             try
             {
                 var opts = new JsonSerializerOptions { PropertyNameCaseInsensitive = true };
-                var input = JsonSerializer.Deserialize<AddCalendarEventRequest>(input ?? "{}", opts);
+                var input = JsonSerializer.Deserialize<AddCalendarEventRequest>(_input ?? "{}", opts);
                 if (input == null)
                     return new ToolResult { Success = false, Output = "Ungültige Eingabedaten." };
 
