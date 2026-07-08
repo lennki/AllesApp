@@ -60,7 +60,7 @@ namespace AllesApp.UnitTests.Services.Tools
             // Arrange
             var loggerMock = new Mock<ILogger<ToolRunner>>();
             var handlerMock = new Mock<IToolHandler>();
-            handlerMock.Setup(h => h.ToolName).Returns("known_tool");
+            handlerMock.SetupGet(h => h.SupportedToolNames).Returns(new[] { "known_tool" } as IReadOnlyCollection<string>);
             handlerMock.Setup(h => h.ExecuteAsync(It.IsAny<ToolCallRequest>(), It.IsAny<CancellationToken>()))
                        .ReturnsAsync(new ToolResult { Success = true, Output = "ok" });
 
@@ -77,23 +77,23 @@ namespace AllesApp.UnitTests.Services.Tools
         }
 
         [Fact]
-        public void ToolRunner_IgnoresDuplicateToolHandlers()
+        public async Task ToolRunner_IgnoresDuplicateToolHandlers()
         {
             // Arrange
             var loggerMock = new Mock<ILogger<ToolRunner>>();
 
             var handler1Mock = new Mock<IToolHandler>();
-            handler1Mock.Setup(h => h.ToolName).Returns("duplicate_tool");
+            handler1Mock.SetupGet(h => h.SupportedToolNames).Returns(new[] { "duplicate_tool" } as IReadOnlyCollection<string>);
 
             var handler2Mock = new Mock<IToolHandler>();
-            handler2Mock.Setup(h => h.ToolName).Returns("duplicate_tool");
+            handler2Mock.SetupGet(h => h.SupportedToolNames).Returns(new[] { "duplicate_tool" } as IReadOnlyCollection<string>);
 
             // Act
             var runner = new ToolRunner(new List<IToolHandler> { handler1Mock.Object, handler2Mock.Object }, loggerMock.Object);
 
             // Verify only the first one is used
             var request = new ToolCallRequest { Tool = "duplicate_tool" };
-            runner.ExecuteAsync(request);
+            await runner.ExecuteAsync(request);
 
             handler1Mock.Verify(h => h.ExecuteAsync(request, It.IsAny<CancellationToken>()), Times.Once);
             handler2Mock.Verify(h => h.ExecuteAsync(request, It.IsAny<CancellationToken>()), Times.Never);
