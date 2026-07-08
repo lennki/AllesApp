@@ -20,7 +20,6 @@ namespace AllesApp.Services.AI
     {
         private readonly HttpClient _http;
         private readonly GoogleGeminiSettings _settings;
-        
 
         public GoogleGeminiService(HttpClient http, GoogleGeminiSettings settings)
         {
@@ -51,35 +50,7 @@ namespace AllesApp.Services.AI
                 : new HashSet<string>(toolNames.Where(n => !string.IsNullOrWhiteSpace(n)).Select(n => n.Trim()), StringComparer.OrdinalIgnoreCase);
             var includeAll = nameFilter == null || nameFilter.Count == 0;
 
-            var jsonFiles = new List<string>();
-
-            // Prefer explicit ToolDefinitions folder locations for tool declarations.
-            var jsonFilesSet = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-            var candidateDirs = new[]
-            {
-                Path.Combine(projectRoot, "ToolDefinitions"),
-                Path.Combine(projectRoot, "Services", "Tools", "ToolDefinitions")
-            };
-
-            foreach (var dir in candidateDirs.Distinct(StringComparer.OrdinalIgnoreCase))
-            {
-                try
-                {
-                    if (!Directory.Exists(dir)) continue;
-                    foreach (var f in Directory.EnumerateFiles(dir, "*.json", SearchOption.TopDirectoryOnly))
-                    {
-                        jsonFilesSet.Add(f);
-                    }
-                }
-                catch (Exception ex)
-                {
-                    Debug.WriteLine($"Failed to enumerate tool definition directory {dir}: {ex.Message}");
-                }
-            }
-
-            jsonFiles.AddRange(jsonFilesSet);
-
-            // Legacy single-file support removed: prefer ToolDefinitions/*.json only
+            var jsonFiles = EnumerateToolDefinitionFiles(projectRoot).ToList();
 
             if (jsonFiles.Count == 0)
             {
@@ -92,20 +63,39 @@ namespace AllesApp.Services.AI
                 try
                 {
                     using var doc = JsonDocument.Parse(File.ReadAllText(file));
-                    if (doc.RootElement.TryGetProperty("functionDeclarations", out var fd)
-                        && fd.ValueKind == JsonValueKind.Array)
+                    if (doc.RootElement.ValueKind == JsonValueKind.Object)
                     {
-                        foreach (var item in fd.EnumerateArray())
+                        JsonElement declarationsElement = default;
+                        if (doc.RootElement.TryGetProperty("functionDeclarations", out declarationsElement)
+                            && declarationsElement.ValueKind == JsonValueKind.Array)
                         {
-                            if (!item.TryGetProperty("name", out var nameProperty) || nameProperty.ValueKind != JsonValueKind.String)
+                            foreach (var item in declarationsElement.EnumerateArray())
                             {
-                                continue;
-                            }
+                                if (!item.TryGetProperty("name", out var nameProperty) || nameProperty.ValueKind != JsonValueKind.String)
+                                {
+                                    continue;
+                                }
 
-                            var name = nameProperty.GetString();
-                            if (includeAll || (nameFilter != null && nameFilter.Contains(name)))
+                                var name = nameProperty.GetString();
+                                if (includeAll || (nameFilter != null && nameFilter.Contains(name)))
+                                {
+                                    declarations.Add(item.Clone());
+                                }
+                            }
+                        }
+                        else if (doc.RootElement.TryGetProperty("functions", out declarationsElement)
+                            && declarationsElement.ValueKind == JsonValueKind.Array)
+                        {
+                            foreach (var item in declarationsElement.EnumerateArray())
                             {
-                                declarations.Add(item.Clone());
+                                if (item.ValueKind != JsonValueKind.Object) continue;
+                                var functionName = item.TryGetProperty("function", out var functionElement) && functionElement.ValueKind == JsonValueKind.Object
+                                    ? functionElement.TryGetProperty("name", out var nestedName) && nestedName.ValueKind == JsonValueKind.String ? nestedName.GetString() : null
+                                    : null;
+                                if (includeAll || (nameFilter != null && functionName != null && nameFilter.Contains(functionName)))
+                                {
+                                    declarations.Add(item.Clone());
+                                }
                             }
                         }
                     }
@@ -123,6 +113,34 @@ namespace AllesApp.Services.AI
 
             using var mergedDoc = JsonDocument.Parse(JsonSerializer.Serialize(declarations));
             return mergedDoc.RootElement.Clone();
+        }
+
+        private static IEnumerable<string> EnumerateToolDefinitionFiles(string projectRoot)
+        {
+            var jsonFilesSet = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            var candidateDirs = new[]
+            {
+                Path.Combine(projectRoot, "ToolDefinitions"),
+                Path.Combine(projectRoot, "Services", "Tools", "ToolDefinitions")
+            };
+
+            foreach (var dir in candidateDirs.Distinct(StringComparer.OrdinalIgnoreCase))
+            {
+                try
+                {
+                    if (!Directory.Exists(dir)) continue;
+                    foreach (var file in Directory.EnumerateFiles(dir, "*.json", SearchOption.TopDirectoryOnly))
+                    {
+                        jsonFilesSet.Add(file);
+                    }
+                }
+                catch (Exception ex)
+                {
+                    Debug.WriteLine($"Failed to enumerate tool definition directory {dir}: {ex.Message}");
+                }
+            }
+
+            return jsonFilesSet.OrderBy(f => f, StringComparer.OrdinalIgnoreCase);
         }
 
         private async Task<string> ListModelsAsync(CancellationToken cancellationToken = default)

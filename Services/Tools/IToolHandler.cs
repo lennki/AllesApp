@@ -5,7 +5,7 @@ namespace AllesApp.Services.Tools
 {
     public interface IToolHandler
     {
-        string ToolName { get; }
+        IReadOnlyCollection<string> SupportedToolNames { get; }
         Task<ToolResult> ExecuteAsync(ToolCallRequest request, CancellationToken cancellationToken = default);
     }
 }

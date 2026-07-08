@@ -68,7 +68,7 @@ namespace AllesApp.ViewModels
 
         public async Task AddCalendarEvent()
         {
-            var json = File.ReadAllText("AddCalendarEvent");
+            var json = File.ReadAllText("CalendarEvent");
             using var doc = JsonDocument.Parse(json);
         }
 

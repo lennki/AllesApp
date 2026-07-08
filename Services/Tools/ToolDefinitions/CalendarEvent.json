@@ -45,6 +45,27 @@
         },
         "required": [ "title", "date" ]
       }
+    },
+    {
+      "name": "get_calendar_events",
+      "description": "Liest Kalendertermine für einen angegebenen Zeitraum zurück. Unterstützt Zeitbereiche wie upcoming, this week, next week, last year und all time.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "timeSpan": {
+            "type": "string",
+            "description": "Zeitraum der Termine. Mögliche Werte: upcoming, this week, next week, last year, all time"
+          },
+          "from": {
+            "type": "string",
+            "description": "Startdatum im Format YYYY-MM-DD. Optional."
+          },
+          "to": {
+            "type": "string",
+            "description": "Enddatum im Format YYYY-MM-DD. Optional."
+          }
+        }
+      }
     }
   ]
 }
