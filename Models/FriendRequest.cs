@@ -25,4 +25,7 @@ public class FriendRequest
 
     [JsonIgnore]
     public string SenderName { get; set; }
+
+    [JsonIgnore]
+    public string ReceiverName { get; set; }
 }
