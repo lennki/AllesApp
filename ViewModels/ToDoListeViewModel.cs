@@ -294,14 +294,18 @@ namespace AllesApp.ViewModels
         public async Task<TaskItem> AddAsync(TaskItem item)
         {
             if (item == null) throw new ArgumentNullException(nameof(item));
-            if (SelectedList == null) throw new InvalidOperationException("Keine Liste ausgewählt");
+
+            var listId = item.ListId ?? SelectedList?.Id;
+            if (listId == null || listId == Guid.Empty)
+                throw new InvalidOperationException("Keine Liste ausgewählt oder ListId fehlt.");
 
             var userIdStr = await _auth!.GetCurrentUserIdAsync();
-            if (!Guid.TryParse(userIdStr, out var userId)) throw new InvalidOperationException("Current user not available");
+            if (!Guid.TryParse(userIdStr, out var userId))
+                throw new InvalidOperationException("Current user not available");
 
             item.UserId = userId;
             item.CreatedAt = DateTime.UtcNow;
-            item.ListId = SelectedList.Id;
+            item.ListId = listId;
 
             try
             {
@@ -317,6 +321,7 @@ namespace AllesApp.ViewModels
                 return null;
             }
         }
+        
 
         private async Task<string?> CallNameDisplay()
         {
@@ -507,34 +512,91 @@ namespace AllesApp.ViewModels
             }
         }
 
+        private static bool ListNameMatches(TaskList list, string normalizedName)
+        {
+            return !string.IsNullOrWhiteSpace(list?.Name) &&
+                   (string.Equals(list.Name.Trim(), normalizedName, StringComparison.OrdinalIgnoreCase) ||
+                    list.Name.Contains(normalizedName, StringComparison.OrdinalIgnoreCase));
+        }
+
+        private async Task<TaskList?> ResolveListByNameAsync(string? rawName)
+        {
+            var normalized = rawName?.Trim();
+            if (string.IsNullOrWhiteSpace(normalized))
+                return null;
+
+            var localMatch = Lists.FirstOrDefault(l => ListNameMatches(l, normalized));
+            if (localMatch != null)
+                return localMatch;
+
+            if (_listRepo == null || _auth == null)
+                return null;
+
+            var userIdStr = await _auth.GetCurrentUserIdAsync();
+            if (!Guid.TryParse(userIdStr, out var userId))
+                return null;
+
+            var allLists = await _listRepo.GetAllAsync() ?? Enumerable.Empty<TaskList>();
+            var remoteMatch = allLists
+                .Where(l => l != null && l.UserId == userId)
+                .FirstOrDefault(l => ListNameMatches(l, normalized));
+
+            if (remoteMatch != null && Lists.All(l => l.Id != remoteMatch.Id))
+                Lists.Add(remoteMatch);
+
+            return remoteMatch;
+        }
+
         public async Task AddToDo()
         {
             try
             {
                 var title = await Application.Current.MainPage.DisplayPromptAsync("Neue ToDo", "Titel der Aufgabe:");
-                if (string.IsNullOrWhiteSpace(title)) return; // Abbruch beim Cancel oder leerem Titel
+                if (string.IsNullOrWhiteSpace(title)) return;
 
                 var priority = await Application.Current.MainPage.DisplayActionSheet("Priorität", "Abbrechen", null, "Niedrig", "Mittel", "Hoch");
-                // Bei Auswahl "Abbrechen" oder leer -> Vorgang abbrechen
                 if (string.IsNullOrWhiteSpace(priority) || priority == "Abbrechen") return;
 
-                // Zeige nach Priorität eine kleine modale Seite mit DatePicker an
                 var dueAt = await ShowDatePickerAsync();
-                if (!dueAt.HasValue) return; // Abbruch, wenn der Nutzer auf "Abbrechen" im DatePicker klickt
+                if (!dueAt.HasValue) return;
 
-                var item = new TaskItem { Title = title.Trim(), Status = "incomplete", CreatedAt = DateTime.UtcNow};
-                item.DueAt = dueAt.Value;
+                var listName = await Application.Current.MainPage.DisplayPromptAsync(
+                    "Liste",
+                    "Listenname für das ToDo (leer = aktuelle Liste):");
 
-                try
+                if (!string.IsNullOrWhiteSpace(listName))
                 {
-                    if (!string.IsNullOrEmpty(priority))
+                    var foundList = await ResolveListByNameAsync(listName);
+                    if (foundList == null)
                     {
-                        item.Priority = priority.Equals("Hoch", StringComparison.OrdinalIgnoreCase) ? TaskPriority.High
-                                        : priority.Equals("Niedrig", StringComparison.OrdinalIgnoreCase) ? TaskPriority.Low
-                                        : TaskPriority.Normal;
+                        await Application.Current.MainPage.DisplayAlert(
+                            "Liste nicht gefunden",
+                            $"Die Liste '{listName}' wurde nicht gefunden.",
+                            "OK");
+                        return;
                     }
+
+                    SelectedList = foundList;
                 }
-                catch { }
+                else if (SelectedList == null)
+                {
+                    await Application.Current.MainPage.DisplayAlert("Liste fehlt", "Bitte zuerst eine Liste auswählen.", "OK");
+                    return;
+                }
+
+                var item = new TaskItem
+                {
+                    Title = title.Trim(),
+                    Status = "incomplete",
+                    CreatedAt = DateTime.UtcNow,
+                    DueAt = dueAt.Value
+                };
+
+                item.Priority = priority.Equals("Hoch", StringComparison.OrdinalIgnoreCase) ? TaskPriority.High
+                              : priority.Equals("Niedrig", StringComparison.OrdinalIgnoreCase) ? TaskPriority.Low
+                              : TaskPriority.Normal;
+
+                item.ListId = SelectedList?.Id;
 
                 await AddAsync(item);
             }
@@ -545,7 +607,7 @@ namespace AllesApp.ViewModels
             }
         }
 
-        // Kleine modale Seite mit DatePicker zur Auswahl eines Datums
+        // Kleine modale Seite mit DatePicker zur Auswahl eines Dums
         private async Task<DateTime?> ShowDatePickerAsync()
         {
             var tcs = new TaskCompletionSource<DateTime?>();
@@ -607,7 +669,7 @@ namespace AllesApp.ViewModels
         }
 
         // Fallback-ViewModel falls keine Services verfügbar sind
-        private class EmptyToDoViewModel : BindableObject
+        public class EmptyToDoViewModel : BindableObject
         {
             public ObservableCollection<TaskItem> Tasks { get; } = new ObservableCollection<TaskItem>();
             public ObservableCollection<TaskList> Lists { get; } = new ObservableCollection<TaskList>();
