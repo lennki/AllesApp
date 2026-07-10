@@ -8,6 +8,7 @@ using System.Runtime.CompilerServices;
 using System.Windows.Input;
 using Microsoft.Maui.ApplicationModel;
 using Microsoft.Maui.Controls;
+using Microsoft.Maui.Graphics;
 using Microsoft.Maui.Storage;
 using AllesApp.Models;
 using AllesApp.Services;
@@ -24,6 +25,7 @@ namespace AllesApp.ViewModels
         private readonly SupabaseFriendService? _friendService;
         private readonly IChatKeyService? _chatKeyService;
         private readonly SupabaseClient? _supabaseClient;
+        private readonly IImageLoadingService? _imageLoadingService;
 
         // local UI-backed fields (keep existing design bindings)
         private string _profilbild;
@@ -229,6 +231,7 @@ namespace AllesApp.ViewModels
 
         public ProfilViewModel()
         {
+            _imageLoadingService = null;
             InitializeDefaults();
         }
 
@@ -240,6 +243,7 @@ namespace AllesApp.ViewModels
             _friendService = friendService;
             _chatKeyService = chatKeyService;
             _supabaseClient = GetSupabaseClient();
+            _imageLoadingService = IPlatformApplication.Current?.Services.GetService<IImageLoadingService>();
             InitializeDefaults();
         }
 
@@ -541,8 +545,7 @@ namespace AllesApp.ViewModels
             }
 
             await using var stream = await file.OpenReadAsync();
-            using var memory = new MemoryStream();
-            await stream.CopyToAsync(memory);
+            using var memory = await CropToSquareAsync(stream);
 
             var request = new HttpRequestMessage(HttpMethod.Post, $"/storage/v1/object/avatars/{Uri.EscapeDataString(fileName)}");
             request.Headers.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", token);
@@ -562,6 +565,26 @@ namespace AllesApp.ViewModels
             }
 
             return $"{_supabaseClient.BaseUrl}/storage/v1/object/public/avatars/{Uri.EscapeDataString(fileName)}";
+        }
+
+        private async Task<MemoryStream> CropToSquareAsync(Stream source)
+        {
+            if (_imageLoadingService == null)
+            {
+                var fallback = new MemoryStream();
+                await source.CopyToAsync(fallback);
+                fallback.Position = 0;
+                return fallback;
+            }
+
+            var image = _imageLoadingService.FromStream(source);
+            var side = Math.Min(image.Width, image.Height);
+            var cropped = image.Resize(side, side, ResizeMode.Bleed, true);
+
+            var output = new MemoryStream();
+            cropped.Save(output, ImageFormat.Png);
+            output.Position = 0;
+            return output;
         }
 
         private static string GetAvatarContentType(FileResult file)

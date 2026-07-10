@@ -50,7 +50,6 @@
     <FlyoutItem Title="Profil">
         <ShellSection Title="Profil">
             <ShellContent Title="Profil" ContentTemplate="{DataTemplate views:Profil}" Route="Profil" />
-            <ShellContent Title="Einstellungen" ContentTemplate="{DataTemplate views:Einstellungen}" Route="Einstellungen" />
         </ShellSection>
     </FlyoutItem>
 

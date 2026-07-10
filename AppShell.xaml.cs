@@ -11,7 +11,6 @@ public partial class AppShell : Shell
         // Registriert die Routen, falls noch nicht geschehen.
         // Es ist sicher, dies mehrmals aufzurufen.
         Routing.RegisterRoute(nameof(Login), typeof(Login));
-        Routing.RegisterRoute("Einstellungen", typeof(Views.Einstellungen));
         Routing.RegisterRoute("Kalender", typeof(Views.Kalender));
         Routing.RegisterRoute("Karte", typeof(Views.Karte));
         Routing.RegisterRoute("Chat", typeof(Views.Chat));
