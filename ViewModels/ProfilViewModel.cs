@@ -11,6 +11,7 @@ using Microsoft.Maui.Controls;
 using Microsoft.Maui.Storage;
 using AllesApp.Models;
 using AllesApp.Services;
+using AllesApp.Services.ChatEncryption;
 using AllesApp.Services.Supabase;
 
 namespace AllesApp.ViewModels
@@ -21,6 +22,7 @@ namespace AllesApp.ViewModels
         private readonly SupabaseAuthService? _authService;
         private readonly SupabaseFriendRequestService? _friendRequestService;
         private readonly SupabaseFriendService? _friendService;
+        private readonly IChatKeyService? _chatKeyService;
         private readonly SupabaseClient? _supabaseClient;
 
         // local UI-backed fields (keep existing design bindings)
@@ -230,12 +232,13 @@ namespace AllesApp.ViewModels
             InitializeDefaults();
         }
 
-        public ProfilViewModel(SupabaseUserProfileService profileService, SupabaseAuthService authService, SupabaseFriendRequestService friendRequestService, SupabaseFriendService friendService)
+        public ProfilViewModel(SupabaseUserProfileService profileService, SupabaseAuthService authService, SupabaseFriendRequestService friendRequestService, SupabaseFriendService friendService, IChatKeyService? chatKeyService = null)
         {
             _profileService = profileService;
             _authService = authService;
             _friendRequestService = friendRequestService;
             _friendService = friendService;
+            _chatKeyService = chatKeyService;
             _supabaseClient = GetSupabaseClient();
             InitializeDefaults();
         }
@@ -700,6 +703,7 @@ namespace AllesApp.ViewModels
                 AvatarUrl = string.IsNullOrWhiteSpace(AvatarUrl)
                     ? (string.IsNullOrWhiteSpace(Profilbild) ? null : Profilbild.Trim())
                     : AvatarUrl.Trim(), // Match UI binding to DB model
+                ChatPublicKey = _chatKeyService?.GetPublicKey(),
                 Bio = Beschreibung?.Trim(),
                 Location = Standort?.Trim(),
                 Birthday = Geburtstag,
@@ -770,6 +774,11 @@ namespace AllesApp.ViewModels
                 Email = loaded.Email ?? string.Empty;
                 AvatarUrl = loaded.AvatarUrl ?? string.Empty;
                 IsLocalOnly = loaded.IsLocalOnly;
+                if (!string.IsNullOrWhiteSpace(loaded.ChatPublicKey) && _chatKeyService != null)
+                {
+                    // keep the locally generated key as source of truth, but ensure a key exists
+                    _ = _chatKeyService.GetPublicKey();
+                }
 
                 // Bind mapped properties that match the UI Fields
                 Name = loaded.DisplayName ?? string.Empty;

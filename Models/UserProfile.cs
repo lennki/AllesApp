@@ -21,6 +21,9 @@ namespace AllesApp.Models
         [JsonPropertyName("avatar_url")]
         public string? AvatarUrl { get; set; }
 
+        [JsonPropertyName("chat_public_key")]
+        public string? ChatPublicKey { get; set; }
+
         [JsonPropertyName("is_local_only")]
         public bool IsLocalOnly { get; set; }
 

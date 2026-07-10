@@ -2,6 +2,7 @@
 using System.IO;
 using System.Text.Json;
 using AllesApp.Services;
+using AllesApp.Services.ChatEncryption;
 using AllesApp.ViewModels;
 using AllesApp.Views;
 using AllesApp.Services.Supabase;
@@ -42,12 +43,22 @@ public static class MauiProgram
                 fonts.AddFont("OpenSans-Semibold.ttf", "OpenSansSemibold");
             });
 
-        builder.Services.AddSingleton<ILoginService, LoginService>();
         builder.Services.AddSingleton<SupabaseUserProfileService>();
         builder.Services.AddSingleton<IFriendRequestService, SupabaseFriendRequestService>();
         builder.Services.AddSingleton<SupabaseFriendRequestService>();
         builder.Services.AddSingleton<SupabaseFriendService>();
         builder.Services.AddSingleton<SupabaseAuthService>();
+        builder.Services.AddSingleton(new ChatEncryptionSettings());
+        builder.Services.AddSingleton<IChatKeyService>(sp => new ChatKeyService(
+            sp.GetRequiredService<ChatEncryptionSettings>(),
+            sp.GetService<SupabaseAuthService>()));
+        builder.Services.AddSingleton<IChatEncryptionService>(sp => new ChatEncryptionService(
+            sp.GetRequiredService<IChatKeyService>()));
+        builder.Services.AddSingleton<IChatKeyBootstrapper>(sp => new ChatKeyBootstrapper(
+            sp.GetRequiredService<SupabaseAuthService>(),
+            sp.GetRequiredService<SupabaseUserProfileService>(),
+            sp.GetRequiredService<IChatKeyService>()));
+        builder.Services.AddSingleton<ILoginService, LoginService>();
 
         // AI services (Google Gemini scaffold)
         // Read API key and model from configuration (appsettings.json or environment)
@@ -85,12 +96,14 @@ public static class MauiProgram
             var authService = sp.GetRequiredService<SupabaseAuthService>();
             var friendRequestService = sp.GetRequiredService<SupabaseFriendRequestService>();
             var friendService = sp.GetRequiredService<SupabaseFriendService>();
+            var chatKeys = sp.GetService<IChatKeyService>();
 
             return new ProfilViewModel(
                 profilService,
                 authService,
                 friendRequestService,
-                friendService);
+                friendService,
+                chatKeys);
         });
 
         // MainPageViewModel für MVVM-Button registrieren
@@ -104,7 +117,8 @@ public static class MauiProgram
         builder.Services.AddTransient<AllesApp.Views.Kalender>();
 
         builder.Services.AddSingleton(sp => new AllesApp.Services.Chat.ChatService(
-            sp.GetService<Services.Supabase.SupabaseRepository<AllesApp.Models.ChatMessage>>()
+            sp.GetService<Services.Supabase.SupabaseRepository<AllesApp.Models.ChatMessage>>(),
+            sp.GetService<IChatEncryptionService>()
         ));
 
         builder.Services.AddTransient<AllesApp.ViewModels.ChatViewModel>(sp =>
@@ -112,7 +126,8 @@ public static class MauiProgram
             var svc = sp.GetRequiredService<AllesApp.Services.Chat.ChatService>();
             var auth = sp.GetRequiredService<Services.Supabase.SupabaseAuthService>();
             var friends = sp.GetRequiredService<Services.Supabase.SupabaseFriendService>();
-            return new AllesApp.ViewModels.ChatViewModel(svc, auth, friends);
+            var keyService = sp.GetRequiredService<IChatKeyService>();
+            return new AllesApp.ViewModels.ChatViewModel(svc, auth, friends, keyService);
         });
         builder.Services.AddTransient<AllesApp.ViewModels.AIChatViewModel>();
 

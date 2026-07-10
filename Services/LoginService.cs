@@ -1,4 +1,5 @@
 ﻿using System.Threading.Tasks;
+using AllesApp.Services.ChatEncryption;
 using AllesApp.Services.Supabase;
 
 namespace AllesApp.Services
@@ -6,10 +7,12 @@ namespace AllesApp.Services
     public class LoginService : ILoginService
     {
         private readonly SupabaseAuthService _authService;
+        private readonly IChatKeyBootstrapper _chatKeyBootstrapper;
 
-        public LoginService(SupabaseAuthService authService)
+        public LoginService(SupabaseAuthService authService, IChatKeyBootstrapper chatKeyBootstrapper)
         {
             _authService = authService;
+            _chatKeyBootstrapper = chatKeyBootstrapper;
         }
 
         public async Task<bool> LoginAsync(string username, string password)
@@ -20,7 +23,11 @@ namespace AllesApp.Services
             try
             {
                 var auth = await _authService.SignInAsync(username, password);
-                return auth != null;
+                if (auth == null)
+                    return false;
+
+                _ = Task.Run(() => _chatKeyBootstrapper.EnsureChatKeyAsync());
+                return true;
             }
             catch
             {
