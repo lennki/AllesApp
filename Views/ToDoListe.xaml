@@ -15,14 +15,14 @@
         <Grid Padding="12" RowDefinitions="Auto,*,Auto" RowSpacing="8">
             <!-- obere Zeile: Picker über gesamte Breite, rechts kleiner Bearbeiten-Button -->
             <Grid Grid.Row="0" ColumnDefinitions="*,Auto" ColumnSpacing="8" VerticalOptions="Start">
-                <Picker
+                <Button
                     Grid.Column="0"
-                    ItemsSource="{Binding Lists}"
-                    ItemDisplayBinding="{Binding Name}"
-                    SelectedItem="{Binding SelectedList}"
+                    x:Name="ListMenuButton"
+                    Text="{Binding SelectedList.Name}"
                     HorizontalOptions="FillAndExpand"
                     VerticalOptions="Center"
-                    Margin="0,0,4,0" />
+                    Margin="0,0,4,0"
+                    Clicked="ListMenuButton_Clicked" />
 
                 <!-- MVVM: Command-Bindings statt Clicked-Handler.
                      Hier wird auf vorhandene ICommand-Eigenschaften im ViewModel gebunden. -->
@@ -35,6 +35,25 @@
                     VerticalOptions="Center"
                     Command="{Binding BindingContext.OpenEditListViewCommand, Source={x:Reference ToDoPage}}" />
             </Grid>
+
+        <!-- Small menu overlay for list selection -->
+        <Grid x:Name="ListMenuOverlay" IsVisible="False" BackgroundColor="{StaticResource OverlayBrush}" InputTransparent="False">
+            <Border Padding="{StaticResource ContainerPadding}"
+                    BackgroundColor="{AppThemeBinding Light={StaticResource White}, Dark={StaticResource Gray950}}"
+                    VerticalOptions="Center"
+                    HorizontalOptions="Center"
+                    WidthRequest="420">
+                <CollectionView ItemsSource="{Binding Lists}" SelectionMode="Single" SelectionChanged="ListMenu_SelectionChanged" HeightRequest="360">
+                    <CollectionView.ItemTemplate>
+                        <DataTemplate>
+                            <Grid Padding="8">
+                                <Label Text="{Binding Name}" FontSize="{StaticResource FontSizeBody}" />
+                            </Grid>
+                        </DataTemplate>
+                    </CollectionView.ItemTemplate>
+                </CollectionView>
+            </Border>
+        </Grid>
 
             <CollectionView Grid.Row="1" x:Name="TasksList" ItemsSource="{Binding Tasks}" SelectionMode="None">
                 <CollectionView.ItemTemplate>

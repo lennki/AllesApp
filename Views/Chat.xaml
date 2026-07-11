@@ -21,13 +21,14 @@
             Text="{Binding SelectedFriendLabel}"
             TextColor="{AppThemeBinding Light={StaticResource Gray600}, Dark={StaticResource Gray300}}" />
 
-        <Picker
+        <Button
             Grid.Row="2"
             Margin="0,0,0,8"
-            Title="Freund auswählen"
-            ItemsSource="{Binding AvailableFriends}"
-            ItemDisplayBinding="{Binding DisplayText}"
-            SelectedItem="{Binding SelectedFriend}" />
+            x:Name="FriendMenuButton"
+            Text="{Binding SelectedFriendLabel}"
+            Clicked="FriendMenuButton_Clicked"
+            HorizontalOptions="FillAndExpand"
+            />
 
         <CollectionView
             Grid.Row="3"
@@ -125,5 +126,34 @@
                 TranslationY="-8"
                 WidthRequest="48" />
         </AbsoluteLayout>
+
+    <!-- Small menu overlay for friend selection -->
+    <Grid x:Name="FriendMenuOverlay" IsVisible="False">
+        <!-- dimmed background that closes the menu when tapped -->
+        <BoxView Color="{StaticResource Overlay}" Grid.RowSpan="5">
+            <BoxView.GestureRecognizers>
+                <TapGestureRecognizer Tapped="FriendMenuBackground_Tapped" />
+            </BoxView.GestureRecognizers>
+        </BoxView>
+
+        <Border Padding="{StaticResource ContainerPadding}" BackgroundColor="{AppThemeBinding Light={StaticResource White}, Dark={StaticResource Gray950}}"
+                VerticalOptions="Center" HorizontalOptions="Center" WidthRequest="320">
+            <VerticalStackLayout Spacing="{StaticResource SpacingS}">
+                <Label Text="Freund auswählen" FontSize="{StaticResource FontSizeH1}" HorizontalOptions="Center" />
+                <CollectionView ItemsSource="{Binding AvailableFriends}" SelectionMode="Single" SelectionChanged="FriendMenu_SelectionChanged" HeightRequest="300">
+                    <CollectionView.ItemTemplate>
+                        <DataTemplate>
+                            <Frame Padding="8" CornerRadius="8" Margin="0,4" HasShadow="False" BackgroundColor="{AppThemeBinding Light={StaticResource Gray100}, Dark={StaticResource Gray950}}">
+                                <Label Text="{Binding DisplayText}" FontSize="{StaticResource FontSizeBody}" />
+                            </Frame>
+                        </DataTemplate>
+                    </CollectionView.ItemTemplate>
+                </CollectionView>
+                <HorizontalStackLayout HorizontalOptions="End">
+                    <Button Text="Abbrechen" Clicked="FriendMenuBackground_Tapped" />
+                </HorizontalStackLayout>
+            </VerticalStackLayout>
+        </Border>
+    </Grid>
     </Grid>
 </ContentPage>

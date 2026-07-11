@@ -14,6 +14,23 @@ namespace AllesApp.Views
             BindingContext = viewModel;
         }
 
+        private void ListMenuButton_Clicked(object sender, EventArgs e)
+        {
+            ListMenuOverlay.IsVisible = !ListMenuOverlay.IsVisible;
+        }
+
+        private void ListMenu_SelectionChanged(object sender, SelectionChangedEventArgs e)
+        {
+            var selected = e.CurrentSelection?.FirstOrDefault() as Models.TaskList;
+            if (selected != null && BindingContext is ToDoListeViewModel vm)
+            {
+                vm.SelectedList = selected;
+            }
+
+            ListMenuOverlay.IsVisible = false;
+            if (sender is CollectionView cv) cv.SelectedItem = null;
+        }
+
         protected override async void OnAppearing()
         {
             base.OnAppearing();

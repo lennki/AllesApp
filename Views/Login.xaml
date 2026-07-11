@@ -4,18 +4,19 @@
              x:DataType="viewModels:LoginViewModel"
              x:Class="AllesApp.Views.Login"
              Title="Login">
-    <VerticalStackLayout Spacing="25" Padding="30,0" VerticalOptions="Center">
+    <VerticalStackLayout Spacing="{StaticResource SpacingXL}" Padding="{StaticResource PagePadding}" VerticalOptions="Center">
 
-        <Label Text="Benutzername" FontSize="18" />
-        <Entry Text="{Binding Username}" Placeholder="Benutzername eingeben" ReturnType="Next" />
+        <Label Text="Benutzername" FontSize="{StaticResource FontSizeHeadline}" />
+        <Entry Text="{Binding Username}" Placeholder="Benutzername eingeben" ReturnType="Next" FontSize="{StaticResource FontSizeBody}" />
 
-        <Label Text="Passwort" FontSize="18" />
+        <Label Text="Passwort" FontSize="{StaticResource FontSizeHeadline}" />
         <Entry x:Name="PasswordEntry"
                Text="{Binding Password}"
                Placeholder="Passwort eingeben"
                IsPassword="True"
                ReturnType="Go"
-               Completed="PasswordEntry_Completed" />
+               Completed="PasswordEntry_Completed"
+               FontSize="{StaticResource FontSizeBody}" />
 
         <Button Text="Anmelden" 
                 Command="{Binding LoginCommand}"
