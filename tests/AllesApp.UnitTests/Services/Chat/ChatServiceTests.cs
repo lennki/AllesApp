@@ -22,7 +22,7 @@ namespace AllesApp.UnitTests.Services.Chat
             };
 
             // Act
-            var result = await chatService.SendMessageAsync(message);
+            var result = await chatService.SendMessageAsync(message, "recipient_key");
 
             // Assert
             Assert.NotEqual(Guid.Empty, result.Id);
@@ -46,7 +46,7 @@ namespace AllesApp.UnitTests.Services.Chat
             };
 
             // Act & Assert
-            var exception = await Assert.ThrowsAsync<ArgumentException>(() => chatService.SendMessageAsync(message));
+            var exception = await Assert.ThrowsAsync<ArgumentException>(() => chatService.SendMessageAsync(message, "recipient_key"));
             Assert.Equal("SenderId fehlt.", exception.Message);
         }
 
@@ -63,7 +63,7 @@ namespace AllesApp.UnitTests.Services.Chat
             };
 
             // Act & Assert
-            var exception = await Assert.ThrowsAsync<ArgumentException>(() => chatService.SendMessageAsync(message));
+            var exception = await Assert.ThrowsAsync<ArgumentException>(() => chatService.SendMessageAsync(message, "recipient_key"));
             Assert.Equal("RecipientUserId fehlt.", exception.Message);
         }
 
@@ -83,7 +83,7 @@ namespace AllesApp.UnitTests.Services.Chat
             };
 
             // Act & Assert
-            var exception = await Assert.ThrowsAsync<ArgumentException>(() => chatService.SendMessageAsync(message));
+            var exception = await Assert.ThrowsAsync<ArgumentException>(() => chatService.SendMessageAsync(message, "recipient_key"));
             Assert.Equal("Text fehlt.", exception.Message);
         }
 
@@ -97,10 +97,10 @@ namespace AllesApp.UnitTests.Services.Chat
             var otherUser = Guid.NewGuid();
 
             // Populate some mock data.
-            await chatService.SendMessageAsync(new ChatMessage { SenderId = userA, RecipientUserId = userB, Text = "Hi User B", SentAt = DateTime.UtcNow.AddMinutes(-5) });
-            await chatService.SendMessageAsync(new ChatMessage { SenderId = userB, RecipientUserId = userA, Text = "Hello User A", SentAt = DateTime.UtcNow.AddMinutes(-4) });
-            await chatService.SendMessageAsync(new ChatMessage { SenderId = userB, RecipientUserId = otherUser, Text = "Not part of conversation", SentAt = DateTime.UtcNow });
-            await chatService.SendMessageAsync(new ChatMessage { SenderId = userA, RecipientUserId = userB, Text = "How are you?", SentAt = DateTime.UtcNow.AddMinutes(-3) });
+            await chatService.SendMessageAsync(new ChatMessage { SenderId = userA, RecipientUserId = userB, Text = "Hi User B", SentAt = DateTime.UtcNow.AddMinutes(-5) }, "recipient_key");
+            await chatService.SendMessageAsync(new ChatMessage { SenderId = userB, RecipientUserId = userA, Text = "Hello User A", SentAt = DateTime.UtcNow.AddMinutes(-4) }, "recipient_key");
+            await chatService.SendMessageAsync(new ChatMessage { SenderId = userB, RecipientUserId = otherUser, Text = "Not part of conversation", SentAt = DateTime.UtcNow }, "recipient_key");
+            await chatService.SendMessageAsync(new ChatMessage { SenderId = userA, RecipientUserId = userB, Text = "How are you?", SentAt = DateTime.UtcNow.AddMinutes(-3) }, "recipient_key");
 
             // Act
             var conversation = (await chatService.GetConversationAsync(userA, userB)).ToList();
