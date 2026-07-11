@@ -116,13 +116,13 @@ namespace AllesApp.ViewModels
                 IsEditPopupVisible = true;
             });
 
-            CloseEditListViewCommand =  new Command(async () =>
+            CloseEditListViewCommand = new Command(async () =>
             {
                 IsEditPopupVisible = false;
             });
 
-            EditToDoInteractiveCommand = new Command<TaskItem>(async (t) => 
-            { 
+            EditToDoInteractiveCommand = new Command<TaskItem>(async (t) =>
+            {
                 if (t == null) { Debug.WriteLine("[Debug] EditToDoInteractiveCommand invoked with null parameter"); return; }
                 await EditToDoInteractiveAsync(t);
             });
@@ -177,7 +177,7 @@ namespace AllesApp.ViewModels
                 await LoadListsAsync();
                 Debug.WriteLine($"[Debug] Lists.Count={Lists.Count}");
                 if (SelectedList == null && Lists.Any()) SelectedList = Lists.First();
-                Debug.WriteLine($"[Debug] SelectedList={(SelectedList==null? "null": SelectedList.Name)}");
+                Debug.WriteLine($"[Debug] SelectedList={(SelectedList == null ? "null" : SelectedList.Name)}");
             }
             finally
             {
@@ -215,7 +215,7 @@ namespace AllesApp.ViewModels
 
                 Lists.Clear();
                 foreach (var l in mine) Lists.Add(l);
-               
+
                 if (currentSelectedId != null)
                 {
                     var preserved = Lists.FirstOrDefault(x => x.Id == currentSelectedId);
@@ -294,18 +294,14 @@ namespace AllesApp.ViewModels
         public async Task<TaskItem> AddAsync(TaskItem item)
         {
             if (item == null) throw new ArgumentNullException(nameof(item));
-
-            var listId = item.ListId ?? SelectedList?.Id;
-            if (listId == null || listId == Guid.Empty)
-                throw new InvalidOperationException("Keine Liste ausgewählt oder ListId fehlt.");
+            if (SelectedList == null) throw new InvalidOperationException("Keine Liste ausgewählt");
 
             var userIdStr = await _auth!.GetCurrentUserIdAsync();
-            if (!Guid.TryParse(userIdStr, out var userId))
-                throw new InvalidOperationException("Current user not available");
+            if (!Guid.TryParse(userIdStr, out var userId)) throw new InvalidOperationException("Current user not available");
 
             item.UserId = userId;
             item.CreatedAt = DateTime.UtcNow;
-            item.ListId = listId;
+            item.ListId = SelectedList.Id;
 
             try
             {
@@ -321,7 +317,6 @@ namespace AllesApp.ViewModels
                 return null;
             }
         }
-        
 
         private async Task<string?> CallNameDisplay()
         {
@@ -512,91 +507,34 @@ namespace AllesApp.ViewModels
             }
         }
 
-        private static bool ListNameMatches(TaskList list, string normalizedName)
-        {
-            return !string.IsNullOrWhiteSpace(list?.Name) &&
-                   (string.Equals(list.Name.Trim(), normalizedName, StringComparison.OrdinalIgnoreCase) ||
-                    list.Name.Contains(normalizedName, StringComparison.OrdinalIgnoreCase));
-        }
-
-        private async Task<TaskList?> ResolveListByNameAsync(string? rawName)
-        {
-            var normalized = rawName?.Trim();
-            if (string.IsNullOrWhiteSpace(normalized))
-                return null;
-
-            var localMatch = Lists.FirstOrDefault(l => ListNameMatches(l, normalized));
-            if (localMatch != null)
-                return localMatch;
-
-            if (_listRepo == null || _auth == null)
-                return null;
-
-            var userIdStr = await _auth.GetCurrentUserIdAsync();
-            if (!Guid.TryParse(userIdStr, out var userId))
-                return null;
-
-            var allLists = await _listRepo.GetAllAsync() ?? Enumerable.Empty<TaskList>();
-            var remoteMatch = allLists
-                .Where(l => l != null && l.UserId == userId)
-                .FirstOrDefault(l => ListNameMatches(l, normalized));
-
-            if (remoteMatch != null && Lists.All(l => l.Id != remoteMatch.Id))
-                Lists.Add(remoteMatch);
-
-            return remoteMatch;
-        }
-
         public async Task AddToDo()
         {
             try
             {
                 var title = await Application.Current.MainPage.DisplayPromptAsync("Neue ToDo", "Titel der Aufgabe:");
-                if (string.IsNullOrWhiteSpace(title)) return;
+                if (string.IsNullOrWhiteSpace(title)) return; // Abbruch beim Cancel oder leerem Titel
 
                 var priority = await Application.Current.MainPage.DisplayActionSheet("Priorität", "Abbrechen", null, "Niedrig", "Mittel", "Hoch");
+                // Bei Auswahl "Abbrechen" oder leer -> Vorgang abbrechen
                 if (string.IsNullOrWhiteSpace(priority) || priority == "Abbrechen") return;
 
+                // Zeige nach Priorität eine kleine modale Seite mit DatePicker an
                 var dueAt = await ShowDatePickerAsync();
-                if (!dueAt.HasValue) return;
+                if (!dueAt.HasValue) return; // Abbruch, wenn der Nutzer auf "Abbrechen" im DatePicker klickt
 
-                var listName = await Application.Current.MainPage.DisplayPromptAsync(
-                    "Liste",
-                    "Listenname für das ToDo (leer = aktuelle Liste):");
+                var item = new TaskItem { Title = title.Trim(), Status = "incomplete", CreatedAt = DateTime.UtcNow };
+                item.DueAt = dueAt.Value;
 
-                if (!string.IsNullOrWhiteSpace(listName))
+                try
                 {
-                    var foundList = await ResolveListByNameAsync(listName);
-                    if (foundList == null)
+                    if (!string.IsNullOrEmpty(priority))
                     {
-                        await Application.Current.MainPage.DisplayAlert(
-                            "Liste nicht gefunden",
-                            $"Die Liste '{listName}' wurde nicht gefunden.",
-                            "OK");
-                        return;
+                        item.Priority = priority.Equals("Hoch", StringComparison.OrdinalIgnoreCase) ? TaskPriority.High
+                                        : priority.Equals("Niedrig", StringComparison.OrdinalIgnoreCase) ? TaskPriority.Low
+                                        : TaskPriority.Normal;
                     }
-
-                    SelectedList = foundList;
                 }
-                else if (SelectedList == null)
-                {
-                    await Application.Current.MainPage.DisplayAlert("Liste fehlt", "Bitte zuerst eine Liste auswählen.", "OK");
-                    return;
-                }
-
-                var item = new TaskItem
-                {
-                    Title = title.Trim(),
-                    Status = "incomplete",
-                    CreatedAt = DateTime.UtcNow,
-                    DueAt = dueAt.Value
-                };
-
-                item.Priority = priority.Equals("Hoch", StringComparison.OrdinalIgnoreCase) ? TaskPriority.High
-                              : priority.Equals("Niedrig", StringComparison.OrdinalIgnoreCase) ? TaskPriority.Low
-                              : TaskPriority.Normal;
-
-                item.ListId = SelectedList?.Id;
+                catch { }
 
                 await AddAsync(item);
             }
@@ -607,7 +545,7 @@ namespace AllesApp.ViewModels
             }
         }
 
-        // Kleine modale Seite mit DatePicker zur Auswahl eines Dums
+        // Kleine modale Seite mit DatePicker zur Auswahl eines Datums
         private async Task<DateTime?> ShowDatePickerAsync()
         {
             var tcs = new TaskCompletionSource<DateTime?>();
@@ -669,7 +607,7 @@ namespace AllesApp.ViewModels
         }
 
         // Fallback-ViewModel falls keine Services verfügbar sind
-        public class EmptyToDoViewModel : BindableObject
+        private class EmptyToDoViewModel : BindableObject
         {
             public ObservableCollection<TaskItem> Tasks { get; } = new ObservableCollection<TaskItem>();
             public ObservableCollection<TaskList> Lists { get; } = new ObservableCollection<TaskList>();

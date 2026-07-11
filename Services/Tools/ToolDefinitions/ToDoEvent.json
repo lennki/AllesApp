@@ -6,32 +6,18 @@
       "parameters": {
         "type": "object",
         "properties": {
-          "title": {
+          "title": { "type": "string" },
+          "notes": { "type": "string" },
+          "dueDate": { "type": "string" },
+          "listId": { "type": "string" },
+          "listName": {
             "type": "string",
-            "description": "Titel des ToDos (Pflichtfeld)."
+            "description": "Name der Aufgabenliste. Wird zur ListId aufgelöst; wenn die Liste nicht existiert, wird sie angelegt."
           },
-          "notes": {
-            "type": "string",
-            "description": "Zusätzliche Notizen/Details."
-          },
-          "dueDate": {
-            "type": "string",
-            "description": "Fälligkeitsdatum im Format YYYY-MM-DD (optional)."
-          },
-          "listId": {
-            "type": "string",
-            "description": "GUID der Aufgabenliste (optional)."
-          },
-          "priority": {
-            "type": "string",
-            "description": "Priorität: low, normal, high (optional)."
-          },
-          "status": {
-            "type": "string",
-            "description": "Status: incomplete, complete, open (optional)."
-          }
+          "priority": { "type": "string" },
+          "status": { "type": "string" }
         },
-        "required": [ "title" ]
+        "required": [ "title" , "dueDate" ]
       }
     },
     {
