@@ -1,0 +1,66 @@
+{
+  "functionDeclarations": [
+    {
+      "name": "add_todo",
+      "description": "Fügt ein neues ToDo für den aktuellen Benutzer hinzu.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "title": { "type": "string" },
+          "notes": { "type": "string" },
+          "dueDate": { "type": "string" },
+          "listId": { "type": "string" },
+          "listName": {
+            "type": "string",
+            "description": "Name der Aufgabenliste. Wird zur ListId aufgelöst; wenn die Liste nicht existiert, wird sie angelegt."
+          },
+          "priority": { "type": "string" },
+          "status": { "type": "string" }
+        },
+        "required": [ "title" , "dueDate" ]
+      }
+    },
+    {
+      "name": "delete_todo",
+      "description": "Löscht ToDo(s). Entweder 'id' (GUID) angeben oder 'title' (Teilstring). Optional 'all' zum Löschen aller Treffer.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "GUID des ToDos, das gelöscht werden soll."
+          },
+          "title": {
+            "type": "string",
+            "description": "Titel oder Teilstring zur Suche (löscht erste Übereinstimmung, außer 'all' ist true)."
+          },
+          "all": {
+            "type": "boolean",
+            "description": "Wenn true, lösche alle Treffer für 'title'."
+          }
+        }
+      }
+    },
+    {
+      "name": "get_todos",
+      "description": "Listet ToDos des aktuellen Benutzers. Optional filterbar nach listId, status oder upcomingDays.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "listId": {
+            "type": "string",
+            "description": "GUID einer Liste zur Filterung (optional)."
+          },
+          "status": {
+            "type": "string",
+            "description": "Status-Filter (z.B. incomplete, complete)."
+          },
+          "upcomingDays": {
+            "type": "integer",
+            "description": "Nur ToDos mit Fälligkeitsdatum innerhalb der nächsten X Tage anzeigen (optional)."
+          }
+        }
+      }
+    }
+  ]
+}

@@ -116,13 +116,13 @@ namespace AllesApp.ViewModels
                 IsEditPopupVisible = true;
             });
 
-            CloseEditListViewCommand =  new Command(async () =>
+            CloseEditListViewCommand = new Command(async () =>
             {
                 IsEditPopupVisible = false;
             });
 
-            EditToDoInteractiveCommand = new Command<TaskItem>(async (t) => 
-            { 
+            EditToDoInteractiveCommand = new Command<TaskItem>(async (t) =>
+            {
                 if (t == null) { Debug.WriteLine("[Debug] EditToDoInteractiveCommand invoked with null parameter"); return; }
                 await EditToDoInteractiveAsync(t);
             });
@@ -177,7 +177,7 @@ namespace AllesApp.ViewModels
                 await LoadListsAsync();
                 Debug.WriteLine($"[Debug] Lists.Count={Lists.Count}");
                 if (SelectedList == null && Lists.Any()) SelectedList = Lists.First();
-                Debug.WriteLine($"[Debug] SelectedList={(SelectedList==null? "null": SelectedList.Name)}");
+                Debug.WriteLine($"[Debug] SelectedList={(SelectedList == null ? "null" : SelectedList.Name)}");
             }
             finally
             {
@@ -215,7 +215,7 @@ namespace AllesApp.ViewModels
 
                 Lists.Clear();
                 foreach (var l in mine) Lists.Add(l);
-               
+
                 if (currentSelectedId != null)
                 {
                     var preserved = Lists.FirstOrDefault(x => x.Id == currentSelectedId);
@@ -522,7 +522,7 @@ namespace AllesApp.ViewModels
                 var dueAt = await ShowDatePickerAsync();
                 if (!dueAt.HasValue) return; // Abbruch, wenn der Nutzer auf "Abbrechen" im DatePicker klickt
 
-                var item = new TaskItem { Title = title.Trim(), Status = "incomplete", CreatedAt = DateTime.UtcNow};
+                var item = new TaskItem { Title = title.Trim(), Status = "incomplete", CreatedAt = DateTime.UtcNow };
                 item.DueAt = dueAt.Value;
 
                 try

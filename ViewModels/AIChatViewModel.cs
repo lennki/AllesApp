@@ -89,7 +89,10 @@ namespace AllesApp.ViewModels
 
             string systemPrompt = $"Du bist ein KI-Assitent in der 'Alles App', zur Verwaltung von Kalendereinträgen, To-Do - Listen, Maps und Chats mit Freunden. " +
                 $"Antworte primär zu diesen Funktionen und verweise ggf. auf die App-Funktionen, wenn eine Frage außerhalb dieser Bereiche liegt.\n" +
-                $"Berücksichtige dabei den bisherigen Chatverlauf.";
+                $"Berücksichtige dabei den bisherigen Chatverlauf.\n" +
+                $"Wichtig: Bei To-Do-Listen reicht der Listenname. Frage niemals nach einer Listen-ID.\n" +
+                $"Wenn der Nutzer z. B. 'Uni' nennt, suche oder verwende die Liste anhand des Namens.\n" +
+                $"Nur wenn mehrere Listen denselben Namen haben, frage nach einer genaueren Bezeichnung.";
 
             var sb = new StringBuilder();
 
