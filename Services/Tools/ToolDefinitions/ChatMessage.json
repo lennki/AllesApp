@@ -1,0 +1,26 @@
+{
+  "functionDeclarations": [
+    {
+      "name": "send_chat_message",
+      "description": "Sendet eine Chat-Nachricht an einen ausgewählten Freund.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "friend": {
+            "type": "string",
+            "description": "Name des Freundes (DisplayName oder Username). Optional, wenn friendId gesetzt ist."
+          },
+          "friendId": {
+            "type": "string",
+            "description": "Eindeutige User-ID (GUID) des Freundes. Optional, wenn friend gesetzt ist."
+          },
+          "text": {
+            "type": "string",
+            "description": "Nachrichtentext, der gesendet werden soll."
+          }
+        },
+        "required": [ "text" ]
+      }
+    }
+  ]
+}

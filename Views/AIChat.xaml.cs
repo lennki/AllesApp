@@ -28,28 +28,32 @@ public partial class AIChat : ContentPage
 
 	private bool _suppressTextChanged;
 
-	private void MessageEntry_TextChanged(object sender, TextChangedEventArgs e)
-	{
-		if (_suppressTextChanged) return;
+    private void MessageEntry_TextChanged(object sender, TextChangedEventArgs e)
+    {
+        if (_suppressTextChanged) return;
 
-		// If the user pressed Enter, the Editor will contain a trailing newline. Send the message.
-		var newText = e.NewTextValue ?? string.Empty;
-		if (newText.EndsWith("\n") || newText.EndsWith("\r\n"))
-		{
-			var trimmed = newText.TrimEnd('\r', '\n');
+        var newText = e.NewTextValue ?? string.Empty;
 
-			if (BindingContext is ViewModels.AIChatViewModel vm)
-			{
-				vm.MessageText = trimmed;
-				if (vm.SendCommand?.CanExecute(null) ?? false)
-				{
-					_suppressTextChanged = true;
-					// clear editor text immediately to avoid showing newline
-					MessageEntry.Text = string.Empty;
-					vm.SendCommand.Execute(null);
-					_suppressTextChanged = false;
-				}
-			}
-		}
-	}
+        // Enter auf allen Plattformen erkennen (\n, \r\n, \r)
+        var enterPressed =
+            newText.EndsWith("\r\n", StringComparison.Ordinal) ||
+            newText.EndsWith("\n", StringComparison.Ordinal) ||
+            newText.EndsWith("\r", StringComparison.Ordinal);
+
+        if (!enterPressed) return;
+
+        var trimmed = newText.TrimEnd('\r', '\n');
+
+        if (BindingContext is ViewModels.AIChatViewModel vm)
+        {
+            vm.MessageText = trimmed;
+            if (vm.SendCommand?.CanExecute(null) ?? false)
+            {
+                _suppressTextChanged = true;
+                MessageEntry.Text = string.Empty; // Zeilenumbruch nicht stehen lassen
+                vm.SendCommand.Execute(null);
+                _suppressTextChanged = false;
+            }
+        }
+    }
 }

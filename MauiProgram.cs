@@ -82,6 +82,7 @@ public static class MauiProgram
         builder.Services.AddSingleton<Services.Tools.IToolRunner, Services.Tools.ToolRunner>();
         builder.Services.AddSingleton<Services.Tools.IToolHandler, Services.Tools.CalendarTools>();
         builder.Services.AddSingleton<Services.Tools.IToolHandler, Services.Tools.FriendRequestTools>();
+        builder.Services.AddSingleton<Services.Tools.IToolHandler, Services.Tools.ChatTools>();
 
         builder.Services.AddTransient<LoginViewModel>();
         builder.Services.AddTransient<Login>();
