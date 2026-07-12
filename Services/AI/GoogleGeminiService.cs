@@ -199,7 +199,7 @@ namespace AllesApp.Services.AI
             var projectRoot = GetProjectRootDirectory();
             var functionDeclarations = LoadFunctionDeclarations(projectRoot, ParseRequestedToolNames(request));
 
-            var model = string.IsNullOrWhiteSpace(_settings.Model) ? "gemini-2.5-flash" : _settings.Model;
+            var model = string.IsNullOrWhiteSpace(_settings.Model) ? "gemini-2.0-flash-lite" : _settings.Model;
             var flashUrl = $"{_settings.Endpoint}/{model}:generateContent";
             if (!string.IsNullOrWhiteSpace(_settings.ApiKey)) flashUrl += $"?key={_settings.ApiKey}";
 

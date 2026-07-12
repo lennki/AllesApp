@@ -1,6 +1,5 @@
 <Solution>
-  <Folder Name="/Projektmappenelemente/">
-    <File Path="appsettings.json" />
-  </Folder>
-  <Project Path="AllesApp.csproj" />
+  <Project Path="AllesApp.csproj">
+    <Deploy Solution="Debug|*" />
+  </Project>
 </Solution>

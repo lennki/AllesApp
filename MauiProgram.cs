@@ -62,7 +62,7 @@ public static class MauiProgram
 
         // AI services (Google Gemini scaffold)
         // Read API key and model from configuration (appsettings.json or environment)
-        var geminiModel = _localGeminiModel ?? Environment.GetEnvironmentVariable("GOOGLE_GEMINI_MODEL") ?? "gemini-lite";
+        var geminiModel = _localGeminiModel ?? Environment.GetEnvironmentVariable("GOOGLE_GEMINI_MODEL") ?? "gemini-2.5-flash";
         var geminiKey = _localGeminiKey ?? Environment.GetEnvironmentVariable("GOOGLE_API_KEY");
         var geminiSettings = new Services.AI.GoogleGeminiSettings
         {
