@@ -138,26 +138,41 @@ namespace AllesApp.Services.Chat
             foreach (var message in unreadMessages)
             {
                 var text = message.Text;
+                var senderName = "Unbekannt";
+
                 Debug.WriteLine($"EncryptionService: {_encryptionService != null}");
                 Debug.WriteLine($"ProfileService: {_profileService != null}");
-                if (_encryptionService != null &&
-                   _profileService != null)
+
+                if (_profileService != null)
                 {
                     try
                     {
                         var senderProfile =
                             await _profileService.GetAsync(message.SenderId);
 
-                        if (senderProfile != null &&
-                           !string.IsNullOrWhiteSpace(senderProfile.ChatPublicKey))
+                        if (senderProfile != null)
                         {
-                            text =
-                                await _encryptionService.DecryptAsync(
-                                    message.SenderId,
-                                    message.RecipientUserId,
-                                    senderProfile.ChatPublicKey,
-                                    message.Text
-                                );
+                            senderName = senderProfile.DisplayName ?? senderProfile.Username ?? "Unbekannt";
+
+                            // Entschlüsselung nur wenn Encryption Service verfügbar
+                            if (_encryptionService != null &&
+                               !string.IsNullOrWhiteSpace(senderProfile.ChatPublicKey))
+                            {
+                                try
+                                {
+                                    text =
+                                        await _encryptionService.DecryptAsync(
+                                            message.SenderId,
+                                            message.RecipientUserId,
+                                            senderProfile.ChatPublicKey,
+                                            message.Text
+                                        );
+                                }
+                                catch
+                                {
+                                    text = message.Text;
+                                }
+                            }
                         }
                     }
                     catch
@@ -165,9 +180,10 @@ namespace AllesApp.Services.Chat
                         text = message.Text;
                     }
                 }
-                decryptedMessages.Add(
-                    CopyWithText(message, text)
-                );
+
+                var decryptedMessage = CopyWithText(message, text);
+                decryptedMessage.SenderDisplayName = senderName;
+                decryptedMessages.Add(decryptedMessage);
             }
             return decryptedMessages;
         }

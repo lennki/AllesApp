@@ -21,13 +21,18 @@ namespace AllesApp.Services.Tools
             foreach (var handler in handlers)
             {
                 if (handler == null) continue;
-                if (!dictionary.ContainsKey(handler.ToolName))
+
+                foreach (var toolName in handler.SupportedToolNames ?? System.Array.Empty<string>())
                 {
-                    dictionary[handler.ToolName] = handler;
-                }
-                else
-                {
-                    _logger.LogWarning("Duplicate tool handler ignored: {ToolName}", handler.ToolName);
+                    if (string.IsNullOrWhiteSpace(toolName)) continue;
+                    if (!dictionary.ContainsKey(toolName))
+                    {
+                        dictionary[toolName] = handler;
+                    }
+                    else
+                    {
+                        _logger.LogWarning("Duplicate tool handler ignored: {ToolName}", toolName);
+                    }
                 }
             }
 

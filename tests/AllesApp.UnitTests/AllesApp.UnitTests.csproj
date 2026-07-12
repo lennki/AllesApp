@@ -1,0 +1,21 @@
+<Project Sdk="Microsoft.NET.Sdk">
+	<PropertyGroup>
+	<!-- Target the Windows flavor of .NET 10 to be compatible with the MAUI project's Windows target -->
+	<TargetFramework>net10.0-windows10.0.19041.0</TargetFramework>
+	<IsPackable>false</IsPackable>
+	<Nullable>enable</Nullable>
+	  <!-- Avoid generating assembly attributes in the test project to prevent duplicate attribute errors when referencing a multi-targeted MAUI app -->
+	<GenerateAssemblyInfo>false</GenerateAssemblyInfo>
+	<GenerateTargetFrameworkAttribute>false</GenerateTargetFrameworkAttribute>
+  </PropertyGroup>
+  <ItemGroup>
+	<ProjectReference Include="..\\..\\AllesApp.csproj" />
+  </ItemGroup>
+	<ItemGroup>
+	<PackageReference Include="Microsoft.NET.Test.Sdk" Version="18.7.0" />
+	<PackageReference Include="xunit" Version="2.6.2" />
+	<PackageReference Include="xunit.runner.visualstudio" Version="2.6.2" />
+	<PackageReference Include="Moq" Version="4.20.0" />
+	<PackageReference Include="coverlet.collector" Version="4.2.1" />
+	</ItemGroup>
+</Project>

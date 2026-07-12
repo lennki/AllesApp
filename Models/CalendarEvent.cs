@@ -17,5 +17,6 @@ namespace AllesApp.Models
         public string? RecurrencePattern { get; set; }
         public DateTime? RecurrenceEndDate { get; set; }
         public DateTime CreatedAt { get; set; }
+        public Guid? OwnerId { get; set; }
     }
 }

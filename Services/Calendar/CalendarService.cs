@@ -22,8 +22,6 @@ namespace AllesApp.Services.Calendar
            
         }
 
-
-
         // Mapping: EventItem -> CalendarEvent
         private CalendarEvent MapFromEventItem(EventItem item)
         {
@@ -40,7 +38,9 @@ namespace AllesApp.Services.Calendar
                 ReminderMinutes = item.ReminderMinutes,
                 IsRecurring = item.IsRecurring,
                 RecurrencePattern = item.RecurrencePattern,
-                RecurrenceEndDate = item.RecurrenceEndDate
+                RecurrenceEndDate = item.RecurrenceEndDate,
+                // OwnerId vom EventItem übernehmen
+                OwnerId = item.OwnerId
             };
         }
 
@@ -59,7 +59,8 @@ namespace AllesApp.Services.Calendar
                 ReminderMinutes = evt.ReminderMinutes,
                 IsRecurring = evt.IsRecurring,
                 RecurrencePattern = evt.RecurrencePattern,
-                RecurrenceEndDate = evt.RecurrenceEndDate
+                RecurrenceEndDate = evt.RecurrenceEndDate,
+                OwnerId = evt.OwnerId
             };
         }
 
@@ -134,7 +135,9 @@ namespace AllesApp.Services.Calendar
                         Color = baseEvent.Color,
                         Location = baseEvent.Location,
                         ReminderMinutes = baseEvent.ReminderMinutes,
-                        IsRecurring = true
+                        IsRecurring = true,
+                        // OwnerId weiterreichen
+                        OwnerId = baseEvent.OwnerId
                     };
                     expanded.Add(expandedEvent);
                 }

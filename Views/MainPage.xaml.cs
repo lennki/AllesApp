@@ -23,6 +23,16 @@ public partial class MainPage : ContentPage
             await vm.LoadNextCalendarEventAsync();
             await vm.LoadTodaysTasksAsync();
             await vm.LoadUnreadChatMessagesAsync();
+            _ = vm.StartPollingAsync();
+        }
+    }
+    protected override async void OnDisappearing()
+    {
+        base.OnDisappearing();
+
+        if (BindingContext is MainPageViewModel vm)
+        {
+            await vm.StopPollingAsync();
         }
     }
     private async void CheckBox_CheckedComplete(object sender, CheckedChangedEventArgs e)

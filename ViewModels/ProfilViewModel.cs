@@ -8,6 +8,7 @@ using System.Runtime.CompilerServices;
 using System.Windows.Input;
 using Microsoft.Maui.ApplicationModel;
 using Microsoft.Maui.Controls;
+using Microsoft.Maui.Graphics;
 using Microsoft.Maui.Storage;
 using AllesApp.Models;
 using AllesApp.Services;
@@ -24,6 +25,7 @@ namespace AllesApp.ViewModels
         private readonly SupabaseFriendService? _friendService;
         private readonly IChatKeyService? _chatKeyService;
         private readonly SupabaseClient? _supabaseClient;
+        private readonly IImageLoadingService? _imageLoadingService;
 
         // local UI-backed fields (keep existing design bindings)
         private string _profilbild;
@@ -226,9 +228,11 @@ namespace AllesApp.ViewModels
         public ICommand FreundAusgewaehltCommand { get; set; }
         public ICommand ToggleFreundeCommand { get; set; }
         public ICommand ZurueckCommand { get; set; }
+        public ICommand LogoutCommand { get; set; }
 
         public ProfilViewModel()
         {
+            _imageLoadingService = null;
             InitializeDefaults();
         }
 
@@ -240,6 +244,7 @@ namespace AllesApp.ViewModels
             _friendService = friendService;
             _chatKeyService = chatKeyService;
             _supabaseClient = GetSupabaseClient();
+            _imageLoadingService = IPlatformApplication.Current?.Services.GetService<IImageLoadingService>();
             InitializeDefaults();
         }
 
@@ -341,12 +346,19 @@ namespace AllesApp.ViewModels
             FreundschaftsanfrageSendenCommand =
             new Command<UserProfile>(async user =>
             {
-                if (user == null)
+                if (user == null || _authService == null || _friendRequestService == null)
                     return;
+
+                var currentUserIdText = await _authService.GetCurrentUserIdAsync();
+                if (!Guid.TryParse(currentUserIdText, out var currentUserId))
+                {
+                    await Application.Current.MainPage.DisplayAlert("Fehler", "Bitte erneut anmelden, um eine Freundschaftsanfrage zu senden.", "OK");
+                    return;
+                }
 
                 var request = new FriendRequest
                 {
-                    SenderId = Guid.Parse(UserId),
+                    SenderId = currentUserId,
                     ReceiverId = user.UserId,
                     Status = "pending"
                 };
@@ -364,14 +376,17 @@ namespace AllesApp.ViewModels
             AnfrageAnnehmenCommand =
             new Command<FriendRequest>(async request =>
             {
-                request.Status = "accepted";
+                if (_friendRequestService == null || _authService == null || _friendService == null)
+                    return;
 
-                await _friendRequestService
-                    .UpdateAsync(
-                        request.Id,
-                        request);
+                var currentUserIdText = await _authService.GetCurrentUserIdAsync();
+                if (!Guid.TryParse(currentUserIdText, out var currentUserId))
+                {
+                    await Application.Current.MainPage.DisplayAlert("Fehler", "Bitte erneut anmelden, um Freundschaftsanfragen zu verarbeiten.", "OK");
+                    return;
+                }
 
-                var currentUserId = Guid.Parse(await _authService.GetCurrentUserIdAsync());
+                await _friendRequestService.AcceptRequestAsync(request.Id);
 
                 await _friendService.AddAsync(
                     new Friend
@@ -391,12 +406,10 @@ namespace AllesApp.ViewModels
             AnfrageAblehnenCommand =
             new Command<FriendRequest>(async request =>
             {
-                request.Status = "rejected";
+                if (_friendRequestService == null)
+                    return;
 
-                await _friendRequestService
-                    .UpdateAsync(
-                        request.Id,
-                        request);
+                await _friendRequestService.RejectRequestAsync(request.Id);
 
                 Freundschaftsanfragen.Remove(request);
             });
@@ -417,6 +430,8 @@ namespace AllesApp.ViewModels
             {
                 await Application.Current.MainPage.Navigation.PopAsync();
             });
+
+            LogoutCommand = new Command(async () => await LogoutAsync());
 
             // If we have an auth service, try to load our own profile
             if (_authService == null || _profileService == null)
@@ -521,6 +536,26 @@ namespace AllesApp.ViewModels
             }
         }
 
+        private async Task LogoutAsync()
+        {
+            if (_authService == null)
+                return;
+
+            try
+            {
+                await _authService.SignOutAsync();
+
+                if (Shell.Current != null)
+                {
+                    await Shell.Current.GoToAsync("//LoginPage", animate: false);
+                }
+            }
+            catch (Exception ex)
+            {
+                await Application.Current.MainPage.DisplayAlert("Fehler", $"Beim Ausloggen ist ein Fehler aufgetreten: {ex.Message}", "OK");
+            }
+        }
+
         private async Task<string?> UploadAvatarAsync(FileResult file, string fileName)
         {
             if (_supabaseClient == null)
@@ -533,8 +568,7 @@ namespace AllesApp.ViewModels
             }
 
             await using var stream = await file.OpenReadAsync();
-            using var memory = new MemoryStream();
-            await stream.CopyToAsync(memory);
+            using var memory = await CropToSquareAsync(stream);
 
             var request = new HttpRequestMessage(HttpMethod.Post, $"/storage/v1/object/avatars/{Uri.EscapeDataString(fileName)}");
             request.Headers.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", token);
@@ -554,6 +588,26 @@ namespace AllesApp.ViewModels
             }
 
             return $"{_supabaseClient.BaseUrl}/storage/v1/object/public/avatars/{Uri.EscapeDataString(fileName)}";
+        }
+
+        private async Task<MemoryStream> CropToSquareAsync(Stream source)
+        {
+            if (_imageLoadingService == null)
+            {
+                var fallback = new MemoryStream();
+                await source.CopyToAsync(fallback);
+                fallback.Position = 0;
+                return fallback;
+            }
+
+            var image = _imageLoadingService.FromStream(source);
+            var side = Math.Min(image.Width, image.Height);
+            var cropped = image.Resize(side, side, ResizeMode.Bleed, true);
+
+            var output = new MemoryStream();
+            cropped.Save(output, ImageFormat.Png);
+            output.Position = 0;
+            return output;
         }
 
         private static string GetAvatarContentType(FileResult file)
@@ -831,15 +885,12 @@ namespace AllesApp.ViewModels
                     return;
 
             var requests =
-                await _friendRequestService.GetAllAsync();
+                await _friendRequestService.GetIncomingRequestsAsync(currentUserId);
 
             Freundschaftsanfragen.Clear();
 
             foreach (var request in requests)
             {
-                if (request.ReceiverId != currentUserId)
-                    continue;
-
                 if (request.Status != "pending")
                     continue;
 

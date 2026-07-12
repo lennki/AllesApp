@@ -43,7 +43,6 @@ public static class MauiProgram
                 fonts.AddFont("OpenSans-Semibold.ttf", "OpenSansSemibold");
             });
 
-        builder.Services.AddSingleton<SupabaseUserProfileService>();
         builder.Services.AddSingleton<SupabaseFriendRequestService>();
         builder.Services.AddSingleton<SupabaseFriendService>();
         builder.Services.AddSingleton<SupabaseAuthService>();
@@ -124,12 +123,6 @@ public static class MauiProgram
         builder.Services.AddTransient<AllesApp.ViewModels.KalenderViewModel>();
         builder.Services.AddTransient<AllesApp.Views.Kalender>();
 
-        builder.Services.AddSingleton(sp => new AllesApp.Services.Chat.ChatService(
-            sp.GetService<Services.Supabase.SupabaseRepository<AllesApp.Models.ChatMessage>>(),
-            sp.GetService<IChatEncryptionService>(),
-            sp.GetServices<Services.Supabase.SupabaseUserProfileService>().FirstOrDefault()
-        ));
-
         builder.Services.AddTransient<AllesApp.ViewModels.ChatViewModel>(sp =>
         {
             var svc = sp.GetRequiredService<AllesApp.Services.Chat.ChatService>();
@@ -138,8 +131,7 @@ public static class MauiProgram
             var keyService = sp.GetRequiredService<IChatKeyService>();
             return new AllesApp.ViewModels.ChatViewModel(svc, auth, friends, keyService);
         });
-        builder.Services.AddTransient<AllesApp.ViewModels.AIChatViewModel>();
-
+        builder.Services.AddTransient<AllesApp.ViewModels.AIChatViewModel>(); 
         builder.Services.AddTransient<AllesApp.Views.Chat>();
 
         var supabaseUrl = Environment.GetEnvironmentVariable("SUPABASE_URL");
@@ -164,6 +156,21 @@ public static class MauiProgram
             // User profile service (user_profiles uses user_id as primary key)
             builder.Services.AddSingleton<Services.Supabase.SupabaseUserProfileService>(sp => new Services.Supabase.SupabaseUserProfileService(supaClient));
 
+            builder.Services.AddSingleton<AllesApp.Services.Chat.ChatService>(sp =>
+            {
+                var repo =
+                    sp.GetRequiredService<
+                        Services.Supabase.SupabaseRepository<AllesApp.Models.ChatMessage>>();
+                var encryption =
+                    sp.GetRequiredService<IChatEncryptionService>();
+                var profile =
+                    sp.GetRequiredService<SupabaseUserProfileService>();
+                return new AllesApp.Services.Chat.ChatService(
+                    repo,
+                    encryption,
+                    profile
+                );
+            });
             // ToDoListe ViewModel (uses Task repository, list repository and auth)
             builder.Services.AddTransient<AllesApp.Views.ToDoListe>();
             builder.Services.AddTransient<AllesApp.ViewModels.ToDoListeViewModel>(sp =>
