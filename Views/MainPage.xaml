@@ -128,13 +128,13 @@
                                         Text="{Binding SenderDisplayName}"
                                         FontSize="14"
                                         FontAttributes="Bold"
-                                        TextColor="#1F2937"/>
+                                        TextColor="{AppThemeBinding Light={StaticResource MessageSenderNameLight}, Dark={StaticResource MessageSenderNameDark}}"/>
 
                                     <!-- Message Text -->
                                     <Label
                                         Text="{Binding Text}"
                                         FontSize="13"
-                                        TextColor="#4B5563"
+                                        TextColor="{AppThemeBinding Light={StaticResource MessageTextLight}, Dark={StaticResource MessageTextDark}}"
                                         LineBreakMode="TailTruncation"
                                         MaxLines="2"/>
 
@@ -142,7 +142,7 @@
                                     <Label
                                         Text="{Binding SentAt, StringFormat='{0:dd.MM HH:mm}'}"
                                         FontSize="11"
-                                        TextColor="#9CA3AF"/>
+                                        TextColor="{AppThemeBinding Light={StaticResource MessageTimestampLight}, Dark={StaticResource MessageTimestampDark}}"/>
 
                                 </VerticalStackLayout>
                             </DataTemplate>
