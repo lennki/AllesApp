@@ -81,10 +81,9 @@
               InputTransparent="False">
 
             <Border Padding="16"
-                    BackgroundColor="White"
                     VerticalOptions="Center"
                     HorizontalOptions="Center"
-                    WidthRequest="520">
+                    WidthRequest="520">     
                 <VerticalStackLayout Spacing="12" WidthRequest="480">
                     <Label Text="Listen bearbeiten" FontAttributes="Bold" FontSize="18" />
 

@@ -3,7 +3,8 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
              xmlns:viewModels="clr-namespace:AllesApp.ViewModels"
              x:Class="AllesApp.MainPage"
-             BackgroundColor="#F8FAFC">
+             Background="{AppThemeBinding Light={StaticResource PageBackgroundBrushLight}, Dark={StaticResource PageBackgroundBrushDark}}">
+
     <ScrollView>
 
         <VerticalStackLayout
@@ -12,8 +13,9 @@
 
             <!-- Kalender -->
             <Border
-                BackgroundColor="White"
-                StrokeThickness="0"
+                Background="{AppThemeBinding Light={StaticResource CardBackgroundBrushLight}, Dark={StaticResource CardBackgroundBrushDark}}"
+                Stroke="{AppThemeBinding Light={StaticResource Gray200Brush}, Dark={StaticResource Gray600Brush}}"
+                StrokeThickness="1"
                 StrokeShape="RoundRectangle 20"
                 Padding="20">
 
@@ -42,8 +44,9 @@
             <!-- ToDo -->
 
             <Border
-                BackgroundColor="White"
-                StrokeThickness="0"
+                Background="{AppThemeBinding Light={StaticResource CardBackgroundBrushLight}, Dark={StaticResource CardBackgroundBrushDark}}"
+                Stroke="{AppThemeBinding Light={StaticResource Gray200Brush}, Dark={StaticResource Gray600Brush}}"
+                StrokeThickness="1"
                 StrokeShape="RoundRectangle 20"
                 Padding="20">
 
@@ -96,8 +99,9 @@
 
             <!-- Nachrichten -->
             <Border
-                BackgroundColor="White"
-                StrokeThickness="0"
+                Background="{AppThemeBinding Light={StaticResource CardBackgroundBrushLight}, Dark={StaticResource CardBackgroundBrushDark}}"
+                Stroke="{AppThemeBinding Light={StaticResource Gray200Brush}, Dark={StaticResource Gray600Brush}}"
+                StrokeThickness="1"
                 StrokeShape="RoundRectangle 20"
                 Padding="20">
 
