@@ -4,6 +4,7 @@
              xmlns:viewModels="clr-namespace:AllesApp.ViewModels"
              x:Class="AllesApp.MainPage"
              
+           
              BackgroundColor="#F8FAFC">
     <ScrollView>
 
@@ -35,7 +36,7 @@
                     <Label
                         FontSize="14"
                         TextColor="Gray"
-                        Text="{Binding NextCalendarEventName}"/>
+                        Text="{Binding NextCalendarEventTitle}"/>
 
                 </VerticalStackLayout>
 
@@ -55,18 +56,13 @@
                         Text="✓ Heute erledigen"
                         FontSize="18"
                         FontAttributes="Bold"
-                        TextColor="#2563EB"/>
+                        TextColor="#2563EB"/>   
 
-                    <CollectionView Margin="0,15,0,0">
 
-                        <CollectionView.ItemsSource>
-                            <x:Array Type="{x:Type x:String}">
-                                <x:String>Dokumentation schreiben</x:String>
-                                <x:String>Professor antworten</x:String>
-                                <x:String>AI testen</x:String>
-                                <x:String>Git Merge prüfen</x:String>
-                            </x:Array>
-                        </CollectionView.ItemsSource>
+                    <CollectionView
+                        Margin="0,15,0,0"
+                        ItemsSource="{Binding TodaysTasks}">
+
 
                         <CollectionView.ItemTemplate>
 
@@ -76,11 +72,13 @@
 
                                     <HorizontalStackLayout>
 
-                                        <CheckBox/>
+                                        <CheckBox
+                                            IsChecked="{Binding IsCompleted}"
+                                            CheckedChanged="CheckBox_CheckedComplete"/>
 
                                         <Label
                                             VerticalOptions="Center"
-                                            Text="{Binding}"
+                                            Text="{Binding Title}"
                                             FontSize="16"/>
 
                                     </HorizontalStackLayout>
@@ -91,7 +89,9 @@
 
                         </CollectionView.ItemTemplate>
 
+
                     </CollectionView>
+
 
                 </VerticalStackLayout>
 
@@ -105,24 +105,54 @@
                 StrokeShape="RoundRectangle 20"
                 Padding="20">
 
+
                 <VerticalStackLayout>
+
 
                     <Label
                         Text="💬 Neue Nachrichten"
                         FontSize="18"
                         FontAttributes="Bold"
-                        TextColor="#2563EB"/>
+                        TextColor="#2563EB"/>   
 
-                    <Label
-                        Margin="0,10,0,0"
-                        Text="Max: Kannst du den Branch mergen?"
-                        FontSize="15"/>
 
-                    <Label
-                        Text="Sarah: Meeting verschoben."
-                        FontSize="15"/>
+                    <CollectionView
+                        ItemsSource="{Binding ChatMessages}"
+                        Margin="0,10,0,0">
+
+
+                        <CollectionView.ItemTemplate>
+
+                            <DataTemplate>
+
+                                <VerticalStackLayout
+                                    Padding="0,5">
+
+
+                                    <Label
+                                        Text="{Binding Text}"
+                                        FontSize="15"/>     
+
+
+                                    <Label
+                                        Text="{Binding SentAt, StringFormat='{0:dd.MM HH:mm}'}"
+                                        FontSize="12"
+                                        TextColor="Gray"/>
+
+
+                                </VerticalStackLayout>
+
+
+                            </DataTemplate>
+
+                        </CollectionView.ItemTemplate>
+
+
+                    </CollectionView>
+
 
                 </VerticalStackLayout>
+
 
             </Border>
 

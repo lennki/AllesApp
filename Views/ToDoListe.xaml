@@ -42,6 +42,7 @@
                         <Grid ColumnDefinitions="Auto,*,Auto" Padding="6">
                             <!-- TwoWay, und UpdateCommand wird ausgeführt, um Änderungen zu persistieren -->
                             <CheckBox IsChecked="{Binding IsCompleted, Mode=TwoWay}"
+                                      CheckedChanged="CheckBox_CheckedChanged"
                                       VerticalOptions="Center" />
 
                             <VerticalStackLayout Grid.Column="1" Spacing="2">

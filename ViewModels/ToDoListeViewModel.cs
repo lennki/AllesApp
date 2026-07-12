@@ -1,11 +1,13 @@
 ﻿using AllesApp.Models;
 using AllesApp.Services.Supabase;
+using AllesApp.Services.ToDo;
+using CommunityToolkit.Mvvm.Input;
 using Microsoft.Maui.Controls;
 using System;
-using System.Collections.ObjectModel;
-using System.Diagnostics;
-using System.ComponentModel;
 using System.Collections.Generic;
+using System.Collections.ObjectModel;
+using System.ComponentModel;
+using System.Diagnostics;
 using System.Linq;
 using System.Threading.Tasks;
 using System.Windows.Input;
@@ -13,13 +15,14 @@ using System.Windows.Input;
 
 namespace AllesApp.ViewModels
 {
-    public class ToDoListeViewModel : BindableObject
+    public partial class ToDoListeViewModel : BindableObject
     {
         // track items that are currently being updated to avoid recursion/loops
         private readonly HashSet<Guid> _itemsUpdating = new HashSet<Guid>();
         private readonly SupabaseRepository<TaskItem>? _repo;
         private readonly SupabaseRepository<TaskList>? _listRepo;
         private readonly SupabaseAuthService? _auth;
+        private readonly ToDoService _toDoService;
 
         public ObservableCollection<TaskItem> Tasks { get; } = new ObservableCollection<TaskItem>();
         public ObservableCollection<TaskList> Lists { get; } = new ObservableCollection<TaskList>();
@@ -88,11 +91,12 @@ namespace AllesApp.ViewModels
         }
 
         // Original-Konstruktor für echten Betrieb (bleibt unverändert)
-        public ToDoListeViewModel(SupabaseRepository<TaskItem> repo, SupabaseRepository<TaskList> listRepo, SupabaseAuthService auth)
+        public ToDoListeViewModel(SupabaseRepository<TaskItem> repo, SupabaseRepository<TaskList> listRepo, SupabaseAuthService auth, ToDoService toDoService)
         {
             _repo = repo ?? throw new ArgumentNullException(nameof(repo));
             _listRepo = listRepo ?? throw new ArgumentNullException(nameof(listRepo));
             _auth = auth ?? throw new ArgumentNullException(nameof(auth));
+            _toDoService = toDoService ?? throw new ArgumentNullException(nameof(toDoService));
 
             LoadCommand = new Command(async () => await LoadAsync());
             AddListCommand = new Command(async () => await AddListInteractiveAsync());
@@ -149,10 +153,11 @@ namespace AllesApp.ViewModels
                     var repo = services.GetService<SupabaseRepository<TaskItem>>();
                     var listRepo = services.GetService<SupabaseRepository<TaskList>>();
                     var auth = services.GetService<SupabaseAuthService>();
+                    var toDoService = services.GetService<ToDoService>();
 
-                    if (repo != null && listRepo != null && auth != null)
+                    if (repo != null && listRepo != null && auth != null && toDoService != null )
                     {
-                        return new ToDoListeViewModel(repo, listRepo, auth);
+                        return new ToDoListeViewModel(repo, listRepo, auth, toDoService);
                     }
                 }
             }
@@ -316,6 +321,11 @@ namespace AllesApp.ViewModels
                 try { await Application.Current.MainPage.DisplayAlert("Fehler beim Anlegen", ex.Message, "OK"); } catch { }
                 return null;
             }
+        }
+        [RelayCommand]
+        private async Task TaskCheckedChanged(TaskItem task)
+        {
+            await UpdateAsync(task);
         }
 
         private async Task<string?> CallNameDisplay()

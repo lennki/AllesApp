@@ -36,7 +36,7 @@ namespace AllesApp.Models
 
         // Supabase: due_at
         [JsonPropertyName("due_at")]
-        public DateTime? DueAt { get; set; }
+        public DateTime DueAt { get; set; }
 
         // Neu: priority mapped to DB-Spalte "priority" als String-Enum
         [JsonPropertyName("priority")]

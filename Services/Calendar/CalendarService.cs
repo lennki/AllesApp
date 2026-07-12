@@ -222,5 +222,24 @@ namespace AllesApp.Services.Calendar
 
             return await Task.FromResult(_events.FirstOrDefault(e => e.Id.ToString() == eventId));
         }
+
+        public async Task<CalendarEvent?> GetNextEventAsync()
+        {
+            var now = DateTime.Now;
+            var allEvents = await GetExpandedEventsInRangeAsync(now, now.AddYears(1));
+            return allEvents.Where(e => e.StartDate >= now)
+                             .OrderBy(e => e.StartDate)
+                             .FirstOrDefault();
+        }
+
+        public async Task<List<CalendarEvent>> GetAllEventsAsync()
+        {
+            if (_repo != null)
+            {
+                var items = await _repo.GetAllAsync();
+                return items.Select(MapFromEventItem).ToList();
+            }
+            return await Task.FromResult(_events.ToList());
+        }
     }
 }

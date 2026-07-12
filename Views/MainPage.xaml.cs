@@ -1,19 +1,39 @@
-﻿using System;
-using Microsoft.Maui.Controls;
-using Microsoft.Extensions.DependencyInjection;
+﻿using AllesApp.Helpers;
+using AllesApp.Models;
 using AllesApp.ViewModels;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Maui.Controls;
+using System;
 
 namespace AllesApp;
 
 public partial class MainPage : ContentPage
 {
-    int count = 0;
-
-    public MainPage()
+    public MainPage(MainPageViewModel vm)
     {
         InitializeComponent();
+        BindingContext = vm;
+    }
+    protected override async void OnAppearing()
+    {
+        base.OnAppearing();
 
-        // BindingContext über DI (falls registriert), sonst Fallback
-        BindingContext = App.Services?.GetService<MainPageViewModel>() ?? new MainPageViewModel();
+        if (BindingContext is MainPageViewModel vm)
+        {
+            await vm.LoadNextCalendarEventAsync();
+            await vm.LoadTodaysTasksAsync();
+            await vm.LoadUnreadChatMessagesAsync();
+        }
+    }
+    private async void CheckBox_CheckedComplete(object sender, CheckedChangedEventArgs e)
+    {
+        if (sender is CheckBox checkbox &&
+            checkbox.BindingContext is TaskItem task)
+        {
+            task.IsCompleted = e.Value;
+
+            await ((MainPageViewModel)BindingContext)
+                .UpdateTaskStatusAsync(task);
+        }
     }
 }

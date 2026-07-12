@@ -92,12 +92,22 @@ public static class MauiProgram
         });
 
         // MainPageViewModel für MVVM-Button registrieren
-        builder.Services.AddTransient<AllesApp.ViewModels.MainPageViewModel>();
+        builder.Services.AddTransient<AllesApp.ViewModels.MainPageViewModel>(sp =>
+        {
+            var calendarService = sp.GetRequiredService<AllesApp.Services.Calendar.CalendarService>();
+            var toDoService = sp.GetRequiredService<AllesApp.Services.ToDo.ToDoService>();
+            var chatService = sp.GetRequiredService<AllesApp.Services.Chat.ChatService>();
+            var authService = sp.GetRequiredService<AllesApp.Services.Supabase.SupabaseAuthService>();
+            return new AllesApp.ViewModels.MainPageViewModel(calendarService, toDoService, chatService, authService);
+        });
 
         // Kalender / CalendarService + ViewModel/View registrieren
-        builder.Services.AddSingleton(sp => new AllesApp.Services.Calendar.CalendarService(
-            sp.GetService<Services.Supabase.SupabaseRepository<AllesApp.Models.EventItem>>()
-        ));
+        builder.Services.AddSingleton<AllesApp.Services.Calendar.CalendarService>(sp =>
+        {
+            var repository = sp.GetRequiredService<Services.Supabase.SupabaseRepository<AllesApp.Models.EventItem>>();
+            return new AllesApp.Services.Calendar.CalendarService(repository);
+        });
+        builder.Services.AddSingleton<AllesApp.Services.ToDo.ToDoService>();
         builder.Services.AddTransient<AllesApp.ViewModels.KalenderViewModel>();
         builder.Services.AddTransient<AllesApp.Views.Kalender>();
 
@@ -145,9 +155,10 @@ public static class MauiProgram
                 var repo = sp.GetService<Services.Supabase.SupabaseRepository<AllesApp.Models.TaskItem>>();
                 var listRepo = sp.GetService<Services.Supabase.SupabaseRepository<AllesApp.Models.TaskList>>();
                 var auth = sp.GetService<Services.Supabase.SupabaseAuthService>();
+                var toDoService = sp.GetService<AllesApp.Services.ToDo.ToDoService>();
 
-                if (repo != null && listRepo != null && auth != null)
-                    return new AllesApp.ViewModels.ToDoListeViewModel(repo, listRepo, auth);
+                if (repo != null && listRepo != null && auth != null && toDoService != null)
+                    return new AllesApp.ViewModels.ToDoListeViewModel(repo, listRepo, auth, toDoService);
 
                 // Fallback: parameterloser Konstruktor liefert leere/no-op VM
                 return new AllesApp.ViewModels.ToDoListeViewModel();

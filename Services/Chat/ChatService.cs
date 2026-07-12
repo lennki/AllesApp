@@ -54,5 +54,16 @@ namespace AllesApp.Services.Chat
             _localStore.Add(msg);
             return await Task.FromResult(msg);
         }
+        public async Task<IEnumerable<ChatMessage>> GetUnreadMessagesAsync(Guid userId)
+        {
+            var messages = await GetAllAsync();
+
+            return messages
+                .Where(m =>
+                    m.RecipientUserId == userId &&
+                    m.ReadAt == null)
+                .OrderByDescending(m => m.SentAt)
+                .ToList();
+        }
     }
 }
