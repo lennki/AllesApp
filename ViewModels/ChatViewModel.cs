@@ -11,6 +11,7 @@ using Microsoft.Maui.ApplicationModel;
 using Microsoft.Maui.Controls;
 using AllesApp.Models;
 using AllesApp.Services.Chat;
+using AllesApp.Services.ChatEncryption;
 using AllesApp.Services.Supabase;
 
 namespace AllesApp.ViewModels
@@ -22,10 +23,13 @@ namespace AllesApp.ViewModels
         private readonly ChatService _chatService;
         private readonly SupabaseAuthService? _authService;
         private readonly SupabaseFriendService? _friendService;
+        private readonly IChatKeyService? _keyService;
 
         private readonly SemaphoreSlim _reloadGate = new(1, 1);
         private CancellationTokenSource? _pollingCts;
         private Task? _pollingTask;
+        private bool _initialLoadCompleted;
+        private string? _myPublicKey;
 
         public ObservableCollection<UIChatBubble> Messages { get; } = new();
         public ObservableCollection<FriendChoice> AvailableFriends { get; } = new();
@@ -38,7 +42,6 @@ namespace AllesApp.ViewModels
             {
                 _messageText = value;
                 OnPropertyChanged();
-                UpdateCanSend();
             }
         }
 
@@ -71,6 +74,8 @@ namespace AllesApp.ViewModels
             }
         }
 
+        private string _selectedFriendPublicKey = string.Empty;
+
         public string SelectedFriendLabel =>
     SelectedFriend == null
         ? "Keinen Freund ausgewählt"
@@ -81,14 +86,16 @@ namespace AllesApp.ViewModels
         public ChatViewModel(
             ChatService chatService,
             SupabaseAuthService? authService = null,
-            SupabaseFriendService? friendService = null)
+            SupabaseFriendService? friendService = null,
+            IChatKeyService? keyService = null)
         {
             _chatService = chatService ?? throw new ArgumentNullException(nameof(chatService));
             _authService = authService;
             _friendService = friendService;
+            _keyService = keyService;
 
             SendCommand = new Command(async () => await SendAsync(), () => CanSend);
-            _ = InitializeAsync();
+            InitializeAsync().ConfigureAwait(false);
         }
 
         private async Task InitializeAsync()
@@ -102,6 +109,11 @@ namespace AllesApp.ViewModels
                     {
                         _myUserId = g;
                     }
+                }
+
+                if (_keyService != null)
+                {
+                    _myPublicKey = await _keyService.GetPublicKeyAsync();
                 }
             }
             catch
@@ -140,11 +152,10 @@ namespace AllesApp.ViewModels
                             UserId = friend.UserId,
                             DisplayText = string.IsNullOrWhiteSpace(displayName)
                                 ? "Unbekannter Freund"
-                                : displayName
+                                : displayName,
+                            PublicKey = friend.ChatPublicKey ?? string.Empty
                         });
                     }
-
-                    
 
                     OnPropertyChanged(nameof(SelectedFriendLabel));
                 });
@@ -154,62 +165,90 @@ namespace AllesApp.ViewModels
             }
         }
 
-        public Task LoadConversationAsync(Guid recipientUserId)
+        public async Task LoadConversationAsync(Guid recipientUserId)
         {
             var match = AvailableFriends.FirstOrDefault(x => x.UserId == recipientUserId);
             if (match != null)
             {
-                SelectedFriend = match;
+                if (!ReferenceEquals(SelectedFriend, match))
+                {
+                    SelectedFriend = match;
+                }
             }
             else
             {
-                _ = SelectFriendAsync(recipientUserId);
+                await SelectFriendAsync(recipientUserId);
+                return;
             }
 
-            return Task.CompletedTask;
+            if (_myUserId != Guid.Empty && _recipientUserId != Guid.Empty)
+            {
+                await ReloadAsync();
+            }
         }
 
         private async Task SelectFriendAsync(Guid recipientUserId)
         {
-            _recipientUserId = recipientUserId;
-            OnPropertyChanged(nameof(SelectedFriendLabel));
-            UpdateCanSend();
-
-            if (_myUserId != Guid.Empty && _recipientUserId != Guid.Empty)
+            try
             {
-                await StartPollingAsync();
-                await ReloadAsync();
+                _recipientUserId = recipientUserId;
+                _selectedFriendPublicKey = AvailableFriends.FirstOrDefault(x => x.UserId == recipientUserId)?.PublicKey ?? string.Empty;
+                OnPropertyChanged(nameof(SelectedFriendLabel));
+                UpdateCanSend();
+
+                if (_myUserId != Guid.Empty && _recipientUserId != Guid.Empty)
+                {
+                    if (!_initialLoadCompleted)
+                    {
+                        _initialLoadCompleted = true;
+                    }
+
+                    await ReloadAsync();
+                }
+            }
+            catch
+            {
             }
         }
 
         public async Task StartPollingAsync()
         {
-            if (_myUserId == Guid.Empty || _recipientUserId == Guid.Empty)
-                return;
-
-            if (_pollingTask != null && !_pollingTask.IsCompleted)
-                return;
-
-            _pollingCts = new CancellationTokenSource();
-            var token = _pollingCts.Token;
-
-            _pollingTask = Task.Run(async () =>
+            try
             {
-                try
-                {
-                    using var timer = new PeriodicTimer(PollInterval);
+                if (_myUserId == Guid.Empty || _recipientUserId == Guid.Empty)
+                    return;
 
-                    while (!token.IsCancellationRequested && await timer.WaitForNextTickAsync(token))
+                if (_pollingTask != null && !_pollingTask.IsCompleted)
+                    return;
+
+                _pollingCts = new CancellationTokenSource();
+                var token = _pollingCts.Token;
+
+                _pollingTask = Task.Run(async () =>
+                {
+                    try
                     {
-                        await ReloadAsync();
-                    }
-                }
-                catch (OperationCanceledException)
-                {
-                }
-            }, token);
+                        using var timer = new PeriodicTimer(PollInterval);
 
-            await ReloadAsync();
+                        while (!token.IsCancellationRequested && await timer.WaitForNextTickAsync(token))
+                        {
+                            await ReloadAsync();
+                        }
+                    }
+                    catch (OperationCanceledException)
+                    {
+                    }
+                }, token);
+
+                if (!_initialLoadCompleted)
+                {
+                    _initialLoadCompleted = true;
+                    await ReloadAsync();
+                }
+            }
+            catch
+            {
+            }
         }
 
         public async Task StopPollingAsync()
@@ -248,31 +287,37 @@ namespace AllesApp.ViewModels
         public Task StopRealtimeAsync() => StopPollingAsync();
         private async Task ReloadAsync()
         {
-            if (_myUserId == Guid.Empty || _recipientUserId == Guid.Empty)
-            {
-                MainThread.BeginInvokeOnMainThread(() => Messages.Clear());
-                return;
-            }
-
-            if (!await _reloadGate.WaitAsync(0))
-                return;
-
             try
             {
-                var msgs = await _chatService.GetConversationAsync(_myUserId, _recipientUserId);
-                var snapshot = msgs.Select(MapToBubble).ToList();
-
-                MainThread.BeginInvokeOnMainThread(() =>
+                if (_myUserId == Guid.Empty || _recipientUserId == Guid.Empty)
                 {
-                    ApplyConversationSnapshot(snapshot);
-                });
+                    MainThread.BeginInvokeOnMainThread(() => Messages.Clear());
+                    return;
+                }
+
+                if (!await _reloadGate.WaitAsync(0))
+                    return;
+
+                try
+                {
+                    var msgs = await _chatService.GetConversationAsync(_myUserId, _recipientUserId, _selectedFriendPublicKey, _myPublicKey);
+                    var snapshot = msgs.Select(MapToBubble).ToList();
+
+                    MainThread.BeginInvokeOnMainThread(() =>
+                    {
+                        ApplyConversationSnapshot(snapshot);
+                    });
+                }
+                catch
+                {
+                }
+                finally
+                {
+                    _reloadGate.Release();
+                }
             }
             catch
             {
-            }
-            finally
-            {
-                _reloadGate.Release();
             }
         }
 
@@ -333,36 +378,53 @@ namespace AllesApp.ViewModels
 
         private async Task SendAsync()
         {
-            if (string.IsNullOrWhiteSpace(MessageText) || _recipientUserId == Guid.Empty)
-                return;
-
-            var text = MessageText.Trim();
-            MessageText = string.Empty;
-
-            var msg = new ChatMessage
-            {
-                SenderId = _myUserId,
-                RecipientUserId = _recipientUserId,
-                Text = text,
-                SentAt = DateTime.UtcNow
-            };
-
-            IsBusy = true;
             try
             {
-                var created = await _chatService.SendMessageAsync(msg);
+                if (string.IsNullOrWhiteSpace(MessageText) || _recipientUserId == Guid.Empty)
+                    return;
 
-                MainThread.BeginInvokeOnMainThread(() =>
+                var text = MessageText.Trim();
+                MessageText = string.Empty;
+
+                var msg = new ChatMessage
                 {
-                    if (!Messages.Any(x => x.MessageId == created.Id))
+                    SenderId = _myUserId,
+                    RecipientUserId = _recipientUserId,
+                    Text = text,
+                    SentAt = DateTime.UtcNow
+                };
+
+                IsBusy = true;
+                try
+                {
+                    if (string.IsNullOrWhiteSpace(_selectedFriendPublicKey))
                     {
-                        Messages.Add(MapToBubble(created));
+                        throw new InvalidOperationException("Kein öffentlicher Schlüssel für den ausgewählten Freund vorhanden.");
                     }
-                });
+
+                    var created = await _chatService.SendMessageAsync(msg, _selectedFriendPublicKey);
+
+                    MainThread.BeginInvokeOnMainThread(() =>
+                    {
+                        if (!Messages.Any(x => x.MessageId == created.Id))
+                        {
+                            Messages.Add(MapToBubble(created));
+                        }
+                    });
+                }
+                catch (Exception ex)
+                {
+                    await MainThread.InvokeOnMainThreadAsync(() =>
+                        Application.Current?.MainPage?.DisplayAlert("Fehler", $"Nachricht konnte nicht gesendet werden: {ex.Message}", "OK")
+                    );
+                }
+                finally
+                {
+                    IsBusy = false;
+                }
             }
-            finally
+            catch
             {
-                IsBusy = false;
             }
         }
 
@@ -378,6 +440,7 @@ namespace AllesApp.ViewModels
     {
         public Guid UserId { get; set; }
         public string DisplayText { get; set; } = string.Empty;
+        public string PublicKey { get; set; } = string.Empty;
     }
 
     public class UIChatBubble
