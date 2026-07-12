@@ -1,8 +1,8 @@
-# Setup für Lokale Entwicklung und Tests
+# Setup for Local Development and Tests
 
-Nachdem du das Repository geklont hast, musst du deine lokale Entwicklungsumgebung einrichten:
+After cloning the repository, you need to set up your local development environment:
 
-## Automatisches Setup (Empfohlen)
+## Automatic Setup (Recommended)
 
 ### Windows PowerShell:
 ```powershell
@@ -14,30 +14,69 @@ Nachdem du das Repository geklont hast, musst du deine lokale Entwicklungsumgebu
 bash setup-dev-environment.sh
 ```
 
-## Manuelles Setup
+**What the setup script does:**
+1. Creates `appsettings.json` from the template (if needed)
+2. Restores all NuGet dependencies with `dotnet restore`
+3. Builds the main project to generate metadata files
+4. Builds the test project to ensure all assembly metadata is available
 
-Falls die Setup-Scripts nicht funktionieren, kopiere einfach die Template-Datei:
+## Manual Setup
 
-1. Kopiere `appsettings.template.json` zu `appsettings.json`:
+If the setup scripts don't work, follow these steps manually:
+
+1. Copy `appsettings.template.json` to `appsettings.json`:
    ```
    cp appsettings.template.json appsettings.json
    ```
 
-2. Bearbeite `appsettings.json` und füge deine lokalen Konfigurationswerte ein:
-   - Supabase URL und Anonymous Key
+2. Restore NuGet dependencies:
+   ```
+   dotnet restore
+   ```
+
+3. Build the main project:
+   ```
+   dotnet build AllesApp.csproj -c Debug
+   ```
+
+4. Build the test project:
+   ```
+   dotnet build tests/AllesApp.UnitTests/AllesApp.UnitTests.csproj -c Debug
+   ```
+
+5. Edit `appsettings.json` and add your local configuration values:
+   - Supabase URL and Anonymous Key
    - Google Gemini API Key
-   - Andere spezifische Einstellungen
+   - Other specific settings
 
-## Tests ausführen
+## Running Tests
 
-Nach dem Setup kannst du die Unit Tests ausführen:
+After setup, you can run the unit tests:
 
 ```bash
 dotnet test tests/AllesApp.UnitTests/AllesApp.UnitTests.csproj
 ```
 
-## Wichtig: Sicherheit
+Or in Visual Studio:
+- Open Test Explorer (Ctrl+E, T)
+- Run all tests or select specific tests
 
-⚠️ **Die Datei `appsettings.json` wird von Git ignoriert** (siehe `.gitignore`), um zu verhindern, dass Secrets ins Repository committed werden.
+## Troubleshooting
 
-Stelle sicher, dass deine lokale `appsettings.json` niemals in git committet wird!
+**Error: "metadata file allesapp.dll not found"**
+- This usually means the project hasn't been built yet
+- Run the setup script again or manually run: `dotnet build tests/AllesApp.UnitTests/AllesApp.UnitTests.csproj -c Debug`
+
+**Error: "Project reference not resolved"**
+- Run `dotnet restore` to download all NuGet dependencies
+
+**Tests still fail after setup:**
+- Clean and rebuild: `dotnet clean && dotnet build`
+- Check that `appsettings.json` exists in the root directory
+
+## Important: Security
+
+⚠️ **The file `appsettings.json` is ignored by Git** (see `.gitignore`) to prevent secrets from being committed to the repository.
+
+Make sure your local `appsettings.json` is never committed to git!
+
