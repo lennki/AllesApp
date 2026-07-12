@@ -82,6 +82,15 @@ namespace AllesApp.Services.Tools
                     };
                 }
 
+                if (string.IsNullOrWhiteSpace(recipient.ChatPublicKey))
+                {
+                    return new ToolResult
+                    {
+                        Success = false,
+                        Output = $"Freund hat keinen öffentlichen Schlüssel konfiguriert. E2E-Verschlüsselung nicht möglich."
+                    };
+                }
+
                 var message = new ChatMessage
                 {
                     SenderId = senderId,
@@ -90,7 +99,7 @@ namespace AllesApp.Services.Tools
                     SentAt = DateTime.UtcNow
                 };
 
-                var sent = await _chatService.SendMessageAsync(message);
+                var sent = await _chatService.SendMessageAsync(message, recipient.ChatPublicKey);
 
                 var recipientName = string.IsNullOrWhiteSpace(recipient.DisplayName)
                     ? (string.IsNullOrWhiteSpace(recipient.Username) ? recipient.UserId.ToString() : recipient.Username)

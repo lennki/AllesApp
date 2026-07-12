@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Text.Json;
 using System.Threading.Tasks;
 using AllesApp.Models;
 using AllesApp.Services.ChatEncryption;
@@ -51,6 +52,15 @@ namespace AllesApp.Services.Chat
             foreach (var msg in conversation)
             {
                 var senderPublicKey = msg.SenderId == userA ? userAPublicKey : userBPublicKey;
+                var recipientPublicKey = msg.SenderId == userA ? userBPublicKey : userAPublicKey;
+
+                // Falls der Sender keinen öffentlichen Schlüssel hat (Systembenutzer wie KI),
+                // verwenden wir den öffentlichen Schlüssel des Empfängers, da die Nachricht
+                // mit diesem Schlüssel verschlüsselt wurde.
+                if (string.IsNullOrWhiteSpace(senderPublicKey) && !string.IsNullOrWhiteSpace(recipientPublicKey))
+                {
+                    senderPublicKey = recipientPublicKey;
+                }
 
                 if (string.IsNullOrWhiteSpace(senderPublicKey))
                 {
@@ -60,12 +70,26 @@ namespace AllesApp.Services.Chat
 
                 try
                 {
+                    // Versuche zu entschlüsseln
                     var decryptedText = await _encryptionService.DecryptAsync(msg.SenderId, msg.RecipientUserId, senderPublicKey, msg.Text);
-                    decryptedMessages.Add(CopyWithText(msg, decryptedText));
+
+                    // Überprüfe, ob die Entschlüsselung tatsächlich erfolgt ist
+                    // oder ob wir den verschlüsselten Text zurückbekommen haben
+                    if (IsEncryptedJsonEnvelope(decryptedText) && decryptedText == msg.Text)
+                    {
+                        // Entschlüsselung ist fehlgeschlagen und wir haben das verschlüsselte JSON zurückbekommen
+                        // Das bedeutet, die Nachricht wurde mit einem anderen Schlüssel verschlüsselt
+                        decryptedMessages.Add(CopyWithText(msg, "[Nachricht kann nicht entschlüsselt werden - Schlüssel nicht verfügbar]"));
+                    }
+                    else
+                    {
+                        // Erfolgreich entschlüsselt oder es war nie verschlüsselt
+                        decryptedMessages.Add(CopyWithText(msg, decryptedText));
+                    }
                 }
                 catch
                 {
-                    // Wenn Entschlüsselung fehlschlägt, zeige das Original
+                    // Wenn etwas schiefgeht, zeige das Original
                     decryptedMessages.Add(CopyWithText(msg, msg.Text));
                 }
             }
@@ -117,6 +141,31 @@ namespace AllesApp.Services.Chat
             var copy = Copy(msg);
             copy.Text = text;
             return copy;
+        }
+
+        private static bool IsEncryptedJsonEnvelope(string text)
+        {
+            // Überprüfe, ob der Text das verschlüsselte Envelope-Format hat
+            // {"v":1,"sender":"...","recipient":"...","nonce":"...","payload":"..."}
+            if (string.IsNullOrWhiteSpace(text) || !text.StartsWith("{"))
+                return false;
+
+            try
+            {
+                using var doc = JsonDocument.Parse(text);
+                var root = doc.RootElement;
+
+                // Überprüfe, ob das JSON die Encryption-Envelope-Struktur hat
+                return root.TryGetProperty("v", out _) &&
+                       root.TryGetProperty("sender", out _) &&
+                       root.TryGetProperty("recipient", out _) &&
+                       root.TryGetProperty("nonce", out _) &&
+                       root.TryGetProperty("payload", out _);
+            }
+            catch
+            {
+                return false;
+            }
         }
     }
 }
