@@ -228,6 +228,7 @@ namespace AllesApp.ViewModels
         public ICommand FreundAusgewaehltCommand { get; set; }
         public ICommand ToggleFreundeCommand { get; set; }
         public ICommand ZurueckCommand { get; set; }
+        public ICommand LogoutCommand { get; set; }
 
         public ProfilViewModel()
         {
@@ -430,6 +431,8 @@ namespace AllesApp.ViewModels
                 await Application.Current.MainPage.Navigation.PopAsync();
             });
 
+            LogoutCommand = new Command(async () => await LogoutAsync());
+
             // If we have an auth service, try to load our own profile
             if (_authService == null || _profileService == null)
             {
@@ -530,6 +533,26 @@ namespace AllesApp.ViewModels
             finally
             {
                 await MainThread.InvokeOnMainThreadAsync(() => IsBusy = false);
+            }
+        }
+
+        private async Task LogoutAsync()
+        {
+            if (_authService == null)
+                return;
+
+            try
+            {
+                await _authService.SignOutAsync();
+
+                if (Shell.Current != null)
+                {
+                    await Shell.Current.GoToAsync("//LoginPage", animate: false);
+                }
+            }
+            catch (Exception ex)
+            {
+                await Application.Current.MainPage.DisplayAlert("Fehler", $"Beim Ausloggen ist ein Fehler aufgetreten: {ex.Message}", "OK");
             }
         }
 

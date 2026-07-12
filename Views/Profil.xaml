@@ -313,6 +313,17 @@
                 <ActivityIndicator IsRunning="{Binding IsBusy}" IsVisible="{Binding IsBusy}" WidthRequest="24" HeightRequest="24" HorizontalOptions="Center" />
             </VerticalStackLayout>
 
+            <Button
+                Text="Ausloggen"
+                Command="{Binding LogoutCommand}"
+                BackgroundColor="DarkRed"
+                TextColor="White"
+                FontAttributes="Bold"
+                HorizontalOptions="Fill"
+                Margin="0,10,0,0"
+                HeightRequest="52"
+                IsVisible="{Binding IsOwnProfile}" />
+
         </VerticalStackLayout>
     </ScrollView>
 </ContentPage>
