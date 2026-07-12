@@ -22,5 +22,8 @@ namespace AllesApp.Models
 
         [JsonPropertyName("attachment_id")]
         public Guid? AttachmentId { get; set; }
+
+        [JsonIgnore]
+        public string SenderDisplayName { get; set; } = "Unbekannt";
     }
 }

@@ -1,7 +1,8 @@
+using AllesApp.Helpers;
+using AllesApp.Models;
 using AllesApp.ViewModels;
 using Microsoft.Maui.Controls;
 using System;
-using AllesApp.Helpers;
 using System.Threading.Tasks;
 
 namespace AllesApp.Views
@@ -17,19 +18,24 @@ namespace AllesApp.Views
         protected override async void OnAppearing()
         {
             base.OnAppearing();
-
-            try
+            if (BindingContext is ToDoListeViewModel vm && vm.LoadCommand?.CanExecute(null) == true)
             {
-                if (BindingContext is ToDoListeViewModel vm && vm.LoadCommand?.CanExecute(null) == true)
-                {
-                    vm.LoadCommand.Execute(null);
-                    await Task.Delay(10);
-                }
+                vm.LoadCommand.Execute(null);
+                await Task.Delay(10);
             }
-            catch (Exception ex)
+            
+        }
+        private async void CheckBox_CheckedChanged(object sender, CheckedChangedEventArgs e)
+        {
+            if (sender is CheckBox checkbox &&
+                checkbox.BindingContext is TaskItem task)
             {
-                await PageDebugHelper.LogExceptionAsync(this, "OnAppearing.ExecuteLoadCommand", ex);
+                task.IsCompleted = e.Value;
+
+                await ((ToDoListeViewModel)BindingContext)
+                    .UpdateAsync(task);
             }
         }
     }
+
 }

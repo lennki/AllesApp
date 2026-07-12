@@ -43,8 +43,6 @@ public static class MauiProgram
                 fonts.AddFont("OpenSans-Semibold.ttf", "OpenSansSemibold");
             });
 
-        builder.Services.AddSingleton<SupabaseUserProfileService>();
-        builder.Services.AddSingleton<IFriendRequestService, SupabaseFriendRequestService>();
         builder.Services.AddSingleton<SupabaseFriendRequestService>();
         builder.Services.AddSingleton<SupabaseFriendService>();
         builder.Services.AddSingleton<SupabaseAuthService>();
@@ -81,9 +79,6 @@ public static class MauiProgram
         // Tool runner for structured tool-calls from AI
         builder.Services.AddSingleton<Services.Tools.IToolRunner, Services.Tools.ToolRunner>();
         builder.Services.AddSingleton<Services.Tools.IToolHandler, Services.Tools.CalendarTools>();
-        builder.Services.AddSingleton<Services.Tools.IToolHandler, Services.Tools.FriendRequestTools>();
-        builder.Services.AddSingleton<Services.Tools.IToolHandler, Services.Tools.ChatTools>();
-        builder.Services.AddSingleton<Services.Tools.IToolHandler, Services.Tools.ToDoTools>();
 
         builder.Services.AddTransient<LoginViewModel>();
         builder.Services.AddTransient<Login>();
@@ -109,19 +104,24 @@ public static class MauiProgram
         });
 
         // MainPageViewModel für MVVM-Button registrieren
-        builder.Services.AddTransient<AllesApp.ViewModels.MainPageViewModel>();
+        builder.Services.AddTransient<AllesApp.ViewModels.MainPageViewModel>(sp =>
+        {
+            var calendarService = sp.GetRequiredService<AllesApp.Services.Calendar.CalendarService>();
+            var toDoService = sp.GetRequiredService<AllesApp.Services.ToDo.ToDoService>();
+            var chatService = sp.GetRequiredService<AllesApp.Services.Chat.ChatService>();
+            var authService = sp.GetRequiredService<AllesApp.Services.Supabase.SupabaseAuthService>();
+            return new AllesApp.ViewModels.MainPageViewModel(calendarService, toDoService, chatService, authService);
+        });
 
         // Kalender / CalendarService + ViewModel/View registrieren
-        builder.Services.AddSingleton(sp => new AllesApp.Services.Calendar.CalendarService(
-            sp.GetService<Services.Supabase.SupabaseRepository<AllesApp.Models.EventItem>>()
-        ));
+        builder.Services.AddSingleton<AllesApp.Services.Calendar.CalendarService>(sp =>
+        {
+            var repository = sp.GetRequiredService<Services.Supabase.SupabaseRepository<AllesApp.Models.EventItem>>();
+            return new AllesApp.Services.Calendar.CalendarService(repository);
+        });
+        builder.Services.AddSingleton<AllesApp.Services.ToDo.ToDoService>();
         builder.Services.AddTransient<AllesApp.ViewModels.KalenderViewModel>();
         builder.Services.AddTransient<AllesApp.Views.Kalender>();
-
-        builder.Services.AddSingleton(sp => new AllesApp.Services.Chat.ChatService(
-            sp.GetService<Services.Supabase.SupabaseRepository<AllesApp.Models.ChatMessage>>(),
-            sp.GetService<IChatEncryptionService>()
-        ));
 
         builder.Services.AddTransient<AllesApp.ViewModels.ChatViewModel>(sp =>
         {
@@ -131,8 +131,7 @@ public static class MauiProgram
             var keyService = sp.GetRequiredService<IChatKeyService>();
             return new AllesApp.ViewModels.ChatViewModel(svc, auth, friends, keyService);
         });
-        builder.Services.AddTransient<AllesApp.ViewModels.AIChatViewModel>();
-
+        builder.Services.AddTransient<AllesApp.ViewModels.AIChatViewModel>(); 
         builder.Services.AddTransient<AllesApp.Views.Chat>();
 
         var supabaseUrl = Environment.GetEnvironmentVariable("SUPABASE_URL");
@@ -157,6 +156,21 @@ public static class MauiProgram
             // User profile service (user_profiles uses user_id as primary key)
             builder.Services.AddSingleton<Services.Supabase.SupabaseUserProfileService>(sp => new Services.Supabase.SupabaseUserProfileService(supaClient));
 
+            builder.Services.AddSingleton<AllesApp.Services.Chat.ChatService>(sp =>
+            {
+                var repo =
+                    sp.GetRequiredService<
+                        Services.Supabase.SupabaseRepository<AllesApp.Models.ChatMessage>>();
+                var encryption =
+                    sp.GetRequiredService<IChatEncryptionService>();
+                var profile =
+                    sp.GetRequiredService<SupabaseUserProfileService>();
+                return new AllesApp.Services.Chat.ChatService(
+                    repo,
+                    encryption,
+                    profile
+                );
+            });
             // ToDoListe ViewModel (uses Task repository, list repository and auth)
             builder.Services.AddTransient<AllesApp.Views.ToDoListe>();
             builder.Services.AddTransient<AllesApp.ViewModels.ToDoListeViewModel>(sp =>
@@ -164,9 +178,10 @@ public static class MauiProgram
                 var repo = sp.GetService<Services.Supabase.SupabaseRepository<AllesApp.Models.TaskItem>>();
                 var listRepo = sp.GetService<Services.Supabase.SupabaseRepository<AllesApp.Models.TaskList>>();
                 var auth = sp.GetService<Services.Supabase.SupabaseAuthService>();
+                var toDoService = sp.GetService<AllesApp.Services.ToDo.ToDoService>();
 
-                if (repo != null && listRepo != null && auth != null)
-                    return new AllesApp.ViewModels.ToDoListeViewModel(repo, listRepo, auth);
+                if (repo != null && listRepo != null && auth != null && toDoService != null)
+                    return new AllesApp.ViewModels.ToDoListeViewModel(repo, listRepo, auth, toDoService);
 
                 // Fallback: parameterloser Konstruktor liefert leere/no-op VM
                 return new AllesApp.ViewModels.ToDoListeViewModel();

@@ -62,7 +62,8 @@ namespace AllesApp.Services.Tools
                 if (!userId.HasValue)
                     return new ToolResult { Success = false, Output = "Aktueller Benutzer konnte nicht ermittelt werden." };
 
-                DateTime? due = null;
+                // TaskItem.DueAt ist non-nullable => immer Wert zuweisen.
+                DateTime due = DateTime.UtcNow.Date;
                 if (!string.IsNullOrWhiteSpace(payload.DueDate))
                 {
                     if (!DateTime.TryParseExact(payload.DueDate, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var parsed))
@@ -70,7 +71,7 @@ namespace AllesApp.Services.Tools
                         if (!DateTime.TryParse(payload.DueDate, out parsed))
                             return new ToolResult { Success = false, Output = "Datum konnte nicht geparst werden. Erwartetes Format: yyyy-MM-dd." };
                     }
-                    due = parsed;
+                    due = parsed.Date;
                 }
 
                 if (!Enum.TryParse<TaskPriority>(payload.Priority ?? "Normal", true, out var pr)) pr = TaskPriority.Normal;
@@ -200,7 +201,8 @@ namespace AllesApp.Services.Tools
                 {
                     var now = DateTime.UtcNow.Date;
                     var to = now.AddDays(payload.UpcomingDays.Value);
-                    items = items.Where(t => t.DueAt.HasValue && t.DueAt.Value.Date >= now && t.DueAt.Value.Date <= to).ToList();
+                    // TaskItem.DueAt ist non-nullable -> direkt verwenden
+                    items = items.Where(t => t.DueAt.Date >= now && t.DueAt.Date <= to).ToList();
                 }
 
                 if (items.Count == 0)
@@ -208,8 +210,8 @@ namespace AllesApp.Services.Tools
                     return new ToolResult { Success = true, Output = "Keine ToDos gefunden." };
                 }
 
-                var lines = items.OrderBy(t => t.DueAt ?? DateTime.MaxValue)
-                    .Select(t => $"- [{(t.IsCompleted ? "x" : " ")}] {t.Title} (ID: {t.Id}){(t.DueAt.HasValue ? " - Fällig: " + t.DueAt.Value.ToString("yyyy-MM-dd") : "")}")
+                var lines = items.OrderBy(t => t.DueAt)
+                    .Select(t => $"- [{(t.IsCompleted ? "x" : " ")}] {t.Title} (ID: {t.Id}) - Fällig: {t.DueAt:yyyy-MM-dd}")
                     .ToList();
 
                 return new ToolResult

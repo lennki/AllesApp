@@ -42,6 +42,7 @@
                         <Grid ColumnDefinitions="Auto,*,Auto" Padding="6">
                             <!-- TwoWay, und UpdateCommand wird ausgeführt, um Änderungen zu persistieren -->
                             <CheckBox IsChecked="{Binding IsCompleted, Mode=TwoWay}"
+                                      CheckedChanged="CheckBox_CheckedChanged"
                                       VerticalOptions="Center" />
 
                             <VerticalStackLayout Grid.Column="1" Spacing="2">
@@ -80,10 +81,9 @@
               InputTransparent="False">
 
             <Border Padding="16"
-                    BackgroundColor="White"
                     VerticalOptions="Center"
                     HorizontalOptions="Center"
-                    WidthRequest="520">
+                    WidthRequest="520">     
                 <VerticalStackLayout Spacing="12" WidthRequest="480">
                     <Label Text="Listen bearbeiten" FontAttributes="Bold" FontSize="18" />
 

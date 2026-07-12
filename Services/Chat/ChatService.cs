@@ -1,7 +1,7 @@
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.Linq;
-using System.Text.Json;
 using System.Threading.Tasks;
 using AllesApp.Models;
 using AllesApp.Services.ChatEncryption;
@@ -12,15 +12,18 @@ namespace AllesApp.Services.Chat
     public class ChatService
     {
         private readonly SupabaseRepository<ChatMessage>? _repo;
-        private readonly IChatEncryptionService? _encryptionService;
+        private readonly IChatEncryptionService _encryptionService;
+        private readonly SupabaseUserProfileService _profileService;
         private readonly List<ChatMessage> _localStore = new();
 
         public ChatService(
-            SupabaseRepository<ChatMessage>? repo = null,
-            IChatEncryptionService? encryptionService = null)
+            SupabaseRepository<ChatMessage>? repo,
+            IChatEncryptionService encryptionService,
+            SupabaseUserProfileService profileService)
         {
             _repo = repo;
             _encryptionService = encryptionService;
+            _profileService = profileService;
         }
 
         public async Task<IEnumerable<ChatMessage>> GetAllAsync()
@@ -52,15 +55,6 @@ namespace AllesApp.Services.Chat
             foreach (var msg in conversation)
             {
                 var senderPublicKey = msg.SenderId == userA ? userAPublicKey : userBPublicKey;
-                var recipientPublicKey = msg.SenderId == userA ? userBPublicKey : userAPublicKey;
-
-                // Falls der Sender keinen öffentlichen Schlüssel hat (Systembenutzer wie KI),
-                // verwenden wir den öffentlichen Schlüssel des Empfängers, da die Nachricht
-                // mit diesem Schlüssel verschlüsselt wurde.
-                if (string.IsNullOrWhiteSpace(senderPublicKey) && !string.IsNullOrWhiteSpace(recipientPublicKey))
-                {
-                    senderPublicKey = recipientPublicKey;
-                }
 
                 if (string.IsNullOrWhiteSpace(senderPublicKey))
                 {
@@ -70,26 +64,12 @@ namespace AllesApp.Services.Chat
 
                 try
                 {
-                    // Versuche zu entschlüsseln
                     var decryptedText = await _encryptionService.DecryptAsync(msg.SenderId, msg.RecipientUserId, senderPublicKey, msg.Text);
-
-                    // Überprüfe, ob die Entschlüsselung tatsächlich erfolgt ist
-                    // oder ob wir den verschlüsselten Text zurückbekommen haben
-                    if (IsEncryptedJsonEnvelope(decryptedText) && decryptedText == msg.Text)
-                    {
-                        // Entschlüsselung ist fehlgeschlagen und wir haben das verschlüsselte JSON zurückbekommen
-                        // Das bedeutet, die Nachricht wurde mit einem anderen Schlüssel verschlüsselt
-                        decryptedMessages.Add(CopyWithText(msg, "[Nachricht kann nicht entschlüsselt werden - Schlüssel nicht verfügbar]"));
-                    }
-                    else
-                    {
-                        // Erfolgreich entschlüsselt oder es war nie verschlüsselt
-                        decryptedMessages.Add(CopyWithText(msg, decryptedText));
-                    }
+                    decryptedMessages.Add(CopyWithText(msg, decryptedText));
                 }
                 catch
                 {
-                    // Wenn etwas schiefgeht, zeige das Original
+                    // Wenn Entschlüsselung fehlschlägt, zeige das Original
                     decryptedMessages.Add(CopyWithText(msg, msg.Text));
                 }
             }
@@ -142,30 +122,70 @@ namespace AllesApp.Services.Chat
             copy.Text = text;
             return copy;
         }
-
-        private static bool IsEncryptedJsonEnvelope(string text)
+        public async Task<IEnumerable<ChatMessage>> GetUnreadMessagesAsync(Guid userId)
         {
-            // Überprüfe, ob der Text das verschlüsselte Envelope-Format hat
-            // {"v":1,"sender":"...","recipient":"...","nonce":"...","payload":"..."}
-            if (string.IsNullOrWhiteSpace(text) || !text.StartsWith("{"))
-                return false;
+            var messages = await GetAllAsync();
 
-            try
-            {
-                using var doc = JsonDocument.Parse(text);
-                var root = doc.RootElement;
+            var unreadMessages = messages
+                .Where(m =>
+                    m.RecipientUserId == userId &&
+                    m.ReadAt == null)
+                .OrderByDescending(m => m.SentAt)
+                .Take(3)
+                .ToList();
 
-                // Überprüfe, ob das JSON die Encryption-Envelope-Struktur hat
-                return root.TryGetProperty("v", out _) &&
-                       root.TryGetProperty("sender", out _) &&
-                       root.TryGetProperty("recipient", out _) &&
-                       root.TryGetProperty("nonce", out _) &&
-                       root.TryGetProperty("payload", out _);
-            }
-            catch
+            var decryptedMessages = new List<ChatMessage>();
+            foreach (var message in unreadMessages)
             {
-                return false;
+                var text = message.Text;
+                var senderName = "Unbekannt";
+
+                Debug.WriteLine($"EncryptionService: {_encryptionService != null}");
+                Debug.WriteLine($"ProfileService: {_profileService != null}");
+
+                if (_profileService != null)
+                {
+                    try
+                    {
+                        var senderProfile =
+                            await _profileService.GetAsync(message.SenderId);
+
+                        if (senderProfile != null)
+                        {
+                            senderName = senderProfile.DisplayName ?? senderProfile.Username ?? "Unbekannt";
+
+                            // Entschlüsselung nur wenn Encryption Service verfügbar
+                            if (_encryptionService != null &&
+                               !string.IsNullOrWhiteSpace(senderProfile.ChatPublicKey))
+                            {
+                                try
+                                {
+                                    text =
+                                        await _encryptionService.DecryptAsync(
+                                            message.SenderId,
+                                            message.RecipientUserId,
+                                            senderProfile.ChatPublicKey,
+                                            message.Text
+                                        );
+                                }
+                                catch
+                                {
+                                    text = message.Text;
+                                }
+                            }
+                        }
+                    }
+                    catch
+                    {
+                        text = message.Text;
+                    }
+                }
+
+                var decryptedMessage = CopyWithText(message, text);
+                decryptedMessage.SenderDisplayName = senderName;
+                decryptedMessages.Add(decryptedMessage);
             }
+            return decryptedMessages;
         }
     }
 }

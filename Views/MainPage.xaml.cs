@@ -1,31 +1,49 @@
-﻿using System;
-using Microsoft.Maui.Controls;
-using Microsoft.Extensions.DependencyInjection;
+﻿using AllesApp.Helpers;
+using AllesApp.Models;
 using AllesApp.ViewModels;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Maui.Controls;
+using System;
 
 namespace AllesApp;
 
 public partial class MainPage : ContentPage
 {
-    int count = 0;
-
-    public MainPage()
+    public MainPage(MainPageViewModel vm)
     {
         InitializeComponent();
-
-        // BindingContext über DI (falls registriert), sonst Fallback
-        BindingContext = App.Services?.GetService<MainPageViewModel>() ?? new MainPageViewModel();
+        BindingContext = vm;
     }
-
-    private void OnCounterClicked(object? sender, EventArgs e)
+    protected override async void OnAppearing()
     {
-        count++;
+        base.OnAppearing();
 
-        if (count == 1)
-            CounterBtn.Text = $"Clicked {count} time";
-        else
-            CounterBtn.Text = $"Clicked {count} times";
+        if (BindingContext is MainPageViewModel vm)
+        {
+            await vm.LoadNextCalendarEventAsync();
+            await vm.LoadTodaysTasksAsync();
+            await vm.LoadUnreadChatMessagesAsync();
+            _ = vm.StartPollingAsync();
+        }
+    }
+    protected override async void OnDisappearing()
+    {
+        base.OnDisappearing();
 
-        SemanticScreenReader.Announce(CounterBtn.Text);
+        if (BindingContext is MainPageViewModel vm)
+        {
+            await vm.StopPollingAsync();
+        }
+    }
+    private async void CheckBox_CheckedComplete(object sender, CheckedChangedEventArgs e)
+    {
+        if (sender is CheckBox checkbox &&
+            checkbox.BindingContext is TaskItem task)
+        {
+            task.IsCompleted = e.Value;
+
+            await ((MainPageViewModel)BindingContext)
+                .UpdateTaskStatusAsync(task);
+        }
     }
 }

@@ -41,4 +41,37 @@
     <SolidColorBrush x:Key="Gray600Brush" Color="{StaticResource Gray600}"/>
     <SolidColorBrush x:Key="Gray900Brush" Color="{StaticResource Gray900}"/>
     <SolidColorBrush x:Key="Gray950Brush" Color="{StaticResource Gray950}"/>
+
+    <!-- Semantische Brushes für Theme-Anpassung -->
+    <Color x:Key="PageBackgroundLight">#FFFFFF</Color>
+    <Color x:Key="PageBackgroundDark">#141414</Color>
+
+    <Color x:Key="CardBackgroundLight">#FFFFFF</Color>
+    <Color x:Key="CardBackgroundDark">#212121</Color>
+
+    <!-- Text Colors für Messages -->
+    <Color x:Key="MessageSenderNameLight">#1F2937</Color>
+    <Color x:Key="MessageSenderNameDark">#E5E7EB</Color>
+
+    <Color x:Key="MessageTextLight">#4B5563</Color>
+    <Color x:Key="MessageTextDark">#D1D5DB</Color>
+
+    <Color x:Key="MessageTimestampLight">#9CA3AF</Color>
+    <Color x:Key="MessageTimestampDark">#9CA3AF</Color>
+
+    <SolidColorBrush x:Key="PageBackgroundBrushLight" Color="{StaticResource PageBackgroundLight}" />
+    <SolidColorBrush x:Key="PageBackgroundBrushDark"  Color="{StaticResource PageBackgroundDark}" />
+
+    <SolidColorBrush x:Key="CardBackgroundBrushLight" Color="{StaticResource CardBackgroundLight}" />
+    <SolidColorBrush x:Key="CardBackgroundBrushDark"  Color="{StaticResource CardBackgroundDark}" />
+
+    <!-- Message Text Brushes -->
+    <SolidColorBrush x:Key="MessageSenderNameBrushLight" Color="{StaticResource MessageSenderNameLight}" />
+    <SolidColorBrush x:Key="MessageSenderNameBrushDark" Color="{StaticResource MessageSenderNameDark}" />
+
+    <SolidColorBrush x:Key="MessageTextBrushLight" Color="{StaticResource MessageTextLight}" />
+    <SolidColorBrush x:Key="MessageTextBrushDark" Color="{StaticResource MessageTextDark}" />
+
+    <SolidColorBrush x:Key="MessageTimestampBrushLight" Color="{StaticResource MessageTimestampLight}" />
+    <SolidColorBrush x:Key="MessageTimestampBrushDark" Color="{StaticResource MessageTimestampDark}" />
 </ResourceDictionary>
