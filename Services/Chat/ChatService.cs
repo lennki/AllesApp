@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.Linq;
 using System.Threading.Tasks;
 using AllesApp.Models;
@@ -11,15 +12,18 @@ namespace AllesApp.Services.Chat
     public class ChatService
     {
         private readonly SupabaseRepository<ChatMessage>? _repo;
-        private readonly IChatEncryptionService? _encryptionService;
+        private readonly IChatEncryptionService _encryptionService;
+        private readonly SupabaseUserProfileService _profileService;
         private readonly List<ChatMessage> _localStore = new();
 
         public ChatService(
-            SupabaseRepository<ChatMessage>? repo = null,
-            IChatEncryptionService? encryptionService = null)
+            SupabaseRepository<ChatMessage>? repo,
+            IChatEncryptionService encryptionService,
+            SupabaseUserProfileService profileService)
         {
             _repo = repo;
             _encryptionService = encryptionService;
+            _profileService = profileService;
         }
 
         public async Task<IEnumerable<ChatMessage>> GetAllAsync()
@@ -122,12 +126,50 @@ namespace AllesApp.Services.Chat
         {
             var messages = await GetAllAsync();
 
-            return messages
+            var unreadMessages = messages
                 .Where(m =>
                     m.RecipientUserId == userId &&
                     m.ReadAt == null)
                 .OrderByDescending(m => m.SentAt)
+                .Take(3)
                 .ToList();
+
+            var decryptedMessages = new List<ChatMessage>();
+            foreach (var message in unreadMessages)
+            {
+                var text = message.Text;
+                Debug.WriteLine($"EncryptionService: {_encryptionService != null}");
+                Debug.WriteLine($"ProfileService: {_profileService != null}");
+                if (_encryptionService != null &&
+                   _profileService != null)
+                {
+                    try
+                    {
+                        var senderProfile =
+                            await _profileService.GetAsync(message.SenderId);
+
+                        if (senderProfile != null &&
+                           !string.IsNullOrWhiteSpace(senderProfile.ChatPublicKey))
+                        {
+                            text =
+                                await _encryptionService.DecryptAsync(
+                                    message.SenderId,
+                                    message.RecipientUserId,
+                                    senderProfile.ChatPublicKey,
+                                    message.Text
+                                );
+                        }
+                    }
+                    catch
+                    {
+                        text = message.Text;
+                    }
+                }
+                decryptedMessages.Add(
+                    CopyWithText(message, text)
+                );
+            }
+            return decryptedMessages;
         }
     }
 }

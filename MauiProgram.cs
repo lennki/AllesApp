@@ -126,7 +126,8 @@ public static class MauiProgram
 
         builder.Services.AddSingleton(sp => new AllesApp.Services.Chat.ChatService(
             sp.GetService<Services.Supabase.SupabaseRepository<AllesApp.Models.ChatMessage>>(),
-            sp.GetService<IChatEncryptionService>()
+            sp.GetService<IChatEncryptionService>(),
+            sp.GetServices<Services.Supabase.SupabaseUserProfileService>().FirstOrDefault()
         ));
 
         builder.Services.AddTransient<AllesApp.ViewModels.ChatViewModel>(sp =>

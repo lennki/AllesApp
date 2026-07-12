@@ -1,4 +1,5 @@
 ﻿using AllesApp.Models;
+using AllesApp.Services;
 using AllesApp.Services.Calendar;
 using AllesApp.Services.Chat;
 using AllesApp.Services.Supabase;
@@ -86,9 +87,10 @@ namespace AllesApp.ViewModels
             if (!Guid.TryParse(userIdStr, out var userId))
                 return;
 
-            var messages = await _chatService.GetUnreadMessagesAsync(userId);
-            ChatMessages.Clear();
+            var messages =
+                await _chatService.GetUnreadMessagesAsync(userId);
 
+            ChatMessages.Clear();
             foreach (var message in messages.Take(3))
             {
                 ChatMessages.Add(message);
